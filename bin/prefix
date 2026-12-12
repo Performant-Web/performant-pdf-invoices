@@ -99,6 +99,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 } )();
 PHP
 
+# 4. Only what runs, and each library's licence and credits, ships: no test
+#    configs, command-line scripts, or upstream READMEs and changelogs (the
+#    readiness check refuses development files in the release zip).
+find vendor-prefixed -type f \( -name 'phpunit.xml*' -o \( -name '*.md' ! -name 'AUTHORS.md' \) \) -delete
+find vendor-prefixed -mindepth 3 -maxdepth 3 -type d -name bin -exec rm -rf {} +
+
 # Plain file modes, so a rebuild never differs from the commit by a mode bit.
 find vendor-prefixed -type f -exec chmod 644 {} +
 

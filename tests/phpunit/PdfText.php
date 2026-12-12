@@ -55,6 +55,7 @@ final class PdfText {
 	 * @param string $pdf     The PDF's bytes.
 	 * @param string $after   Arguments after the file name.
 	 * @return string[]|null The output lines, or null when the tool is missing.
+	 * @throws \RuntimeException When the tool is there but fails.
 	 */
 	private static function run( string $command, string $pdf, string $after = '' ): ?array {
 		$tool = strtok( $command, ' ' );
