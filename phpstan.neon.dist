@@ -13,3 +13,5 @@ parameters:
 		- vendor-prefixed
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
+	scanFiles:
+		- tests/phpstan-woocommerce-stubs.php
