@@ -23,7 +23,30 @@ require_once $perfpdf_tests_dir . '/includes/functions.php';
 tests_add_filter(
 	'muplugins_loaded',
 	static function () {
+		// WooCommerce, when the stack has it (bin/dev's WOOCOMMERCE=on); tests that need it skip without it.
+		$woocommerce = WP_PLUGIN_DIR . '/woocommerce/woocommerce.php';
+		if ( file_exists( $woocommerce ) ) {
+			require $woocommerce;
+		}
 		require dirname( __DIR__, 2 ) . '/performant-pdf-invoices.php';
+	}
+);
+
+// WooCommerce's tables in the test database, as its own test suite installs them.
+tests_add_filter(
+	'setup_theme',
+	static function () {
+		if ( ! class_exists( 'WC_Install' ) ) {
+			return;
+		}
+		WC_Install::install();
+		// HPOS on and the posts sync off, as on a new store: orders live only in WooCommerce's tables.
+		wc_get_container()->get( Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class )->create_database_tables();
+		update_option( 'woocommerce_custom_orders_table_enabled', 'yes' );
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'no' );
+		// Pick up the roles and capabilities WooCommerce just added.
+		$GLOBALS['wp_roles'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		wp_roles();
 	}
 );
 

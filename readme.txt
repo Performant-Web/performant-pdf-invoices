@@ -17,3 +17,4 @@ Performant PDF Invoices for WooCommerce is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Settings screen (WooCommerce → PDF Invoices): your shop's name, address, tax ID, logo, accent colour and footer text; the order statuses that create the invoice and the packing slip; the invoice number format and starting number; and whether to keep issued PDFs as files or rebuild them from a saved copy of the order's details.
