@@ -1,0 +1,14 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "PDF invoices and packing slips for WooCommerce that don't break on update: issued invoices never change and a failed PDF never delays an order email.",
+	"homepage": "https://performantweb.com/plugins/pdf-invoices",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"woocommerce",
+		"pdf-invoices",
+		"invoice",
+		"packing-slip",
+		"pdf"
+	]
+}
