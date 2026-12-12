@@ -17,3 +17,4 @@ Performant PDF Invoices for WooCommerce is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Default invoice and packing slip templates as HTML, overridable from the theme in `woocommerce/pdf/`.
