@@ -89,6 +89,13 @@ jobs:
         if: steps.plan.outputs.docs-only != 'true'
         run: composer validate --no-check-publish
 
+      # The bundled libraries are committed (they ship, and the dev image has no
+      # network): this rebuilds them from composer.lock and fails on any
+      # difference, so nothing in vendor-prefixed/ is edited by hand.
+      - name: vendor-prefixed/ matches composer.lock
+        if: steps.plan.outputs.docs-only != 'true'
+        run: bin/prefix --check
+
       - name: PHPCS
         if: steps.plan.outputs.docs-only != 'true'
         run: composer phpcs

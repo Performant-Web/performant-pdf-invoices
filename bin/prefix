@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# Rebuilds vendor-prefixed/: the runtime libraries (Dompdf and what it needs)
+# copied out of vendor/ and moved under Performant\PdfInvoices\Vendor\ with
+# Strauss, so another plugin's copy of the same library never meets ours
+# (factory CORE.md, Packaging). vendor-prefixed/ is committed: it ships in the
+# plugin, and the dev image has no network to build it.
+#
+#   bin/prefix          rebuild vendor-prefixed/ from composer.lock
+#   bin/prefix --check  rebuild, then fail if it differs from what is committed
+#
+# Run it where Composer and PHP are (a GitHub runner, or the agent's runner:
+# packagist.org and github.com are on its allowlist), after any change to
+# composer.json or composer.lock. CI's lint job runs --check.
+#
+# Strauss is a pinned release, checked against its SHA-256, kept outside the
+# repo. To move to a new release change both lines below.
+set -euo pipefail
+
+STRAUSS_VERSION=0.32.0
+STRAUSS_SHA256=9315eda6276c0dc1bf4f485109762346e240c52ca874fde600876d132a061a93
+
+cd "$(dirname "$0")/.."
+die() {
+	echo "bin/prefix: $*" >&2
+	exit 1
+}
+
+phar="${TMPDIR:-/tmp}/strauss-$STRAUSS_VERSION.phar"
+if [ ! -f "$phar" ]; then
+	curl -fsSL -o "$phar.part" "https://github.com/BrianHenryIE/strauss/releases/download/$STRAUSS_VERSION/strauss.phar"
+	mv "$phar.part" "$phar"
+fi
+echo "$STRAUSS_SHA256  $phar" | sha256sum --check --status || die "$phar is not Strauss $STRAUSS_VERSION (SHA-256 mismatch); delete it and run again"
+
+# The libraries as composer.lock pins them.
+[ -d vendor/dompdf/dompdf ] || composer install --no-interaction --no-progress
+
+rm -rf vendor-prefixed
+php -d memory_limit=1G "$phar" --no-interaction
+
+# 1. Dompdf reads its VERSION file by path, and Strauss copies only what a
+#    package autoloads.
+cp vendor/dompdf/dompdf/VERSION vendor-prefixed/dompdf/dompdf/VERSION
+
+# 2. php-font-lib builds one class name at run time from the second part of
+#    its own class name ("FontLib\TrueType\File" -> "TrueType"). Under our
+#    prefix the second part is "PdfInvoices", so every font failed to load.
+#    Each replacement must match exactly once: if php-font-lib changes these
+#    lines, this stops and the patch is looked at again.
+patch_once() { # patch_once FILE FROM TO
+	[ "$(grep -cF -- "$2" "$1")" = 1 ] || die "$1: expected exactly one '$2' (did php-font-lib change? see bin/prefix)"
+	FROM="$2" TO="$3" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$1"
+}
+font_file=vendor-prefixed/dompdf/php-font-lib/src/FontLib/TrueType/File.php
+patch_once "$font_file" 'return $class_parts[1];' 'return $class_parts[count($class_parts) - 2];'
+patch_once "$font_file" '$class = "FontLib\\$type\\TableDirectoryEntry";' '$class = "Performant\\PdfInvoices\\Vendor\\FontLib\\$type\\TableDirectoryEntry";'
+
+# 3. Our own loader in place of the Composer one Strauss generates. That one
+#    gets a random class name on every run and records the current branch and
+#    commit, so vendor-prefixed/ could never be compared with composer.lock;
+#    it also throws from a platform check. The class map and the list of
+#    files to include are plain, stable arrays: keep those two, drop the rest.
+(
+	cd vendor-prefixed/composer
+	rm -f autoload_real.php autoload_static.php autoload_namespaces.php autoload_psr4.php \
+		platform_check.php installed.php installed.json InstalledVersions.php ClassLoader.php LICENSE
+	grep -v 'InstalledVersions' autoload_classmap.php >autoload_classmap.php.new
+	mv autoload_classmap.php.new autoload_classmap.php
+	[ "$(ls | tr '\n' ' ')" = 'autoload_classmap.php autoload_files.php ' ] || die "unexpected files in vendor-prefixed/composer: $(ls | tr '\n' ' ')"
+)
+cat >vendor-prefixed/autoload.php <<'PHP'
+<?php
+/**
+ * Loads the bundled libraries (Dompdf and what it needs), which live under
+ * Performant\PdfInvoices\Vendor\. Written by bin/prefix: do not edit.
+ *
+ * Nothing includes this file on a front-end or checkout request (SPEC.md,
+ * Must never 6): only the code that makes a PDF does.
+ *
+ * @package Performant\PdfInvoices
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+( static function () {
+	$classes = require __DIR__ . '/composer/autoload_classmap.php';
+	spl_autoload_register(
+		static function ( $name ) use ( $classes ) {
+			if ( isset( $classes[ $name ] ) ) {
+				require $classes[ $name ];
+			}
+		}
+	);
+	foreach ( require __DIR__ . '/composer/autoload_files.php' as $file ) {
+		require_once $file;
+	}
+} )();
+PHP
+
+# Plain file modes, so a rebuild never differs from the commit by a mode bit.
+find vendor-prefixed -type f -exec chmod 644 {} +
+
+for f in vendor-prefixed/dompdf/dompdf/VERSION vendor-prefixed/dompdf/dompdf/lib/res/html.css vendor-prefixed/dompdf/dompdf/lib/fonts/DejaVuSans.ttf; do
+	[ -f "$f" ] || die "$f is missing after prefixing"
+done
+# Every class file is in the class map (so the loader above is complete), and
+# every library keeps its licence text.
+php -r '
+	$map = require "vendor-prefixed/composer/autoload_classmap.php";
+	foreach ( $map as $class => $file ) {
+		if ( ! is_file( $file ) ) { fwrite( STDERR, "class map: $file is missing\n" ); exit( 1 ); }
+		if ( strpos( $class, "Performant\\PdfInvoices\\Vendor\\" ) !== 0 ) { fwrite( STDERR, "class map: $class is not prefixed\n" ); exit( 1 ); }
+	}
+	echo count( $map ), " classes in the class map\n";
+' || die "the class map is not usable"
+for pkg in vendor-prefixed/*/*/; do
+	case "$pkg" in vendor-prefixed/composer/*) continue ;; esac
+	ls "$pkg" | grep -qiE '^(LICEN[CS]E|COPYING)' || die "$pkg has no licence file"
+done
+
+echo "vendor-prefixed/: $(find vendor-prefixed -type f | wc -l | tr -d ' ') files, $(du -sh vendor-prefixed | cut -f1)"
+
+if [ "${1:-}" = --check ]; then
+	if [ -n "$(git status --porcelain -- vendor-prefixed)" ]; then
+		git status --short -- vendor-prefixed | head -30 >&2
+		die "vendor-prefixed/ does not match composer.lock. Run bin/prefix and commit the result."
+	fi
+	echo "vendor-prefixed/ matches composer.lock."
+fi
