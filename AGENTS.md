@@ -10,6 +10,8 @@ Read first: `SPEC.md` (what to build), `ROADMAP.md` (what's next), and the facto
 - One class per file, one job per class. The components are listed in SPEC §7; don't add a new one without updating SPEC.md in the same PR.
 - Files under ~300 lines; functions under ~40. Prefer clear names over comments; comment the *why*.
 - No new Composer or npm dependency without `needs-human` approval. Vendor code is prefixed with Strauss (CORE.md, Packaging).
+- The runtime libraries (Dompdf and what it needs) are committed in `vendor-prefixed/`, under `Performant\PdfInvoices\Vendor\`. Never edit that folder by hand: after a change to `composer.json` or `composer.lock`, run `bin/prefix` on the runner (not in the dev stack, which has no network) and commit the result; CI's lint job fails when the two differ. Load the libraries with `require_once PERFPDF_DIR . '/vendor-prefixed/autoload.php';` only in the code that makes a PDF, never at boot (SPEC Must never 6).
+- PDF tests read the result back with `Tests\PdfText` (`pdftotext`, `pdffonts`): reading order for decision 3a, embedded fonts for 3b. `tests/phpunit/PdfToolchainTest.php` shows both.
 - Namespace `Performant\PdfInvoices`; prefix `perfpdf_` for options, hooks, tables, REST (`performant-pdf/v1`); text domain = the plugin slug.
 
 ## How to run things
