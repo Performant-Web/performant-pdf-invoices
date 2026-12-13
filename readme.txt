@@ -19,3 +19,4 @@ Performant PDF Invoices for WooCommerce is in development and not yet released.
 * In development.
 * Default invoice and packing slip templates as HTML, overridable from the theme in `woocommerce/pdf/`.
 * Gap-free invoice numbering: an atomic sequence that holds under parallel orders, and the number format (prefix, suffix, padding, yearly reset).
+* Document data: the snapshot of an order that invoices and packing slips are built from, with prices formatted in the order's currency at issue time. Developers can adjust it with the `perfpdf_document_data` filter.
