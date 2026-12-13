@@ -30,6 +30,13 @@ final class Plugin {
 
 		self::maybe_upgrade();
 
+		// Applies only when our option is first added; it reads nothing.
+		add_filter( 'wp_default_autoload_value', array( Settings::class, 'autoload' ), 10, 2 );
+
+		if ( is_admin() ) {
+			( new Admin\SettingsScreen() )->register();
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
