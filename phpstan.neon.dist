@@ -8,5 +8,8 @@ parameters:
 		- performant-pdf-invoices.php
 		- uninstall.php
 		- src
+	# The bundled libraries (bin/prefix): read for their classes, never analysed.
+	scanDirectories:
+		- vendor-prefixed
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php

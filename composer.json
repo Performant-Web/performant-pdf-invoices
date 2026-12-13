@@ -4,7 +4,8 @@
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
 	"require": {
-		"php": ">=8.0"
+		"php": ">=8.0",
+		"dompdf/dompdf": "^3.1"
 	},
 	"require-dev": {
 		"dealerdirect/phpcodesniffer-composer-installer": "^1.0",
@@ -29,6 +30,21 @@
 		},
 		"sort-packages": true
 	},
+	"extra": {
+		"strauss": {
+			"target_directory": "vendor-prefixed",
+			"namespace_prefix": "Performant\\PdfInvoices\\Vendor\\",
+			"classmap_prefix": "Performant_PdfInvoices_Vendor_",
+			"constant_prefix": "PERFPDF_VENDOR_",
+			"packages": [
+				"dompdf/dompdf"
+			],
+			"include_modified_date": false,
+			"include_author": false,
+			"delete_vendor_packages": false,
+			"delete_vendor_files": false
+		}
+	},
 	"scripts": {
 		"lint": [
 			"@phpcs",
@@ -37,6 +53,7 @@
 		"phpcs": "phpcs",
 		"phpcbf": "phpcbf",
 		"phpstan": "phpstan analyse --memory-limit=1G --no-progress",
-		"test": "phpunit"
+		"test": "phpunit",
+		"prefix": "bin/prefix"
 	}
 }
