@@ -97,6 +97,8 @@ namespace {
 		public function update_meta_data( string $key, $value, int $meta_id = 0 ) {}
 		/** @return int */
 		public function save() {}
+		/** @return string */
+		public function get_edit_order_url() {}
 		/** @return int */
 		public function add_order_note( string $note, int $is_customer_note = 0, bool $added_by_user = false ) {}
 	}
@@ -136,6 +138,19 @@ namespace {
 
 	/** @return Automattic\WooCommerce\Container */
 	function wc_get_container() {}
+
+	/**
+	 * @param array<string, mixed> $args Query arguments; with 'paginate' true, an object comes back.
+	 * @return object{orders: WC_Order[], total: int, max_num_pages: int}
+	 */
+	function wc_get_orders( array $args ) {}
+}
+
+namespace Automattic\WooCommerce\Utilities {
+	class OrderUtil {
+		/** @return bool */
+		public static function custom_orders_table_usage_is_enabled() {}
+	}
 }
 
 namespace Automattic\WooCommerce {
