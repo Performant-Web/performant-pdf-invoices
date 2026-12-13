@@ -35,6 +35,7 @@ final class Plugin {
 
 		if ( is_admin() ) {
 			( new Admin\SettingsScreen() )->register();
+			( new Admin\OrderActions() )->register();
 		}
 
 		/**
