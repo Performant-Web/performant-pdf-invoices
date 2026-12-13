@@ -1,0 +1,167 @@
+<?php
+/**
+ * Gap-free number sequences (SPEC F2, §5.5, §7 Numbering).
+ *
+ * @package Performant\PdfInvoices
+ */
+
+namespace Performant\PdfInvoices;
+
+/**
+ * One row per sequence in {prefix}perfpdf_sequences; `n` is the last number taken.
+ *
+ * Every change is one atomic statement on the shared connection, so it takes part in the caller's
+ * transaction: a rolled-back issue gives its number back, and parallel requests queue on the row lock.
+ */
+final class Sequence {
+
+	/**
+	 * Schema version; install() runs again when the stored option differs.
+	 */
+	public const DB_VERSION = '1';
+
+	/**
+	 * Option holding the installed schema version.
+	 */
+	public const VERSION_OPTION = 'perfpdf_db_version';
+
+	/**
+	 * The table name for the current site.
+	 */
+	public static function table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'perfpdf_sequences';
+	}
+
+	/**
+	 * Create (or update) the table, then record the schema version. Runs on activation and from maybe_install().
+	 */
+	public static function install(): void {
+		global $wpdb;
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$table = self::table();
+		// InnoDB explicitly: row locks and rollback are what keep the numbers gap-free.
+		dbDelta(
+			"CREATE TABLE {$table} (
+				name varchar(64) NOT NULL,
+				n bigint(20) unsigned NOT NULL,
+				PRIMARY KEY  (name)
+			) ENGINE=InnoDB {$wpdb->get_charset_collate()};"
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a schema check, not cacheable.
+		if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
+			update_option( self::VERSION_OPTION, self::DB_VERSION );
+		}
+	}
+
+	/**
+	 * Install when the stored schema version differs. Called in admin and cron requests only (SPEC §5.6).
+	 */
+	public static function maybe_install(): void {
+		if ( self::DB_VERSION !== get_option( self::VERSION_OPTION ) ) {
+			self::install();
+		}
+	}
+
+	/**
+	 * Take the next number: 1 for a new sequence, then one more than the last number taken.
+	 *
+	 * @param string $name Sequence name, e.g. `invoice` or `invoice:2026`.
+	 * @return int
+	 * @throws SequenceUnavailable When the table is missing or the statement fails.
+	 */
+	public static function next( string $name ): int {
+		global $wpdb;
+		$table = self::table();
+
+		// One statement: the row lock serialises parallel callers, LAST_INSERT_ID(expr) hands back the
+		// value this connection wrote. Never MAX() + 1, never read-then-write in PHP.
+		$sql = $wpdb->prepare(
+			"INSERT INTO {$table} (name, n) VALUES (%s, LAST_INSERT_ID(1)) ON DUPLICATE KEY UPDATE n = LAST_INSERT_ID(n + 1)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name is ours.
+			$name
+		);
+		self::run( $sql, $name );
+
+		$n = (int) $wpdb->insert_id;
+		if ( $n < 1 ) {
+			// Same connection, so this is the value the statement above set.
+			$n = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- per-connection value.
+		}
+		if ( $n < 1 ) {
+			throw new SequenceUnavailable( sprintf( 'Sequence "%s" returned no number.', $name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- not output.
+		}
+		return $n;
+	}
+
+	/**
+	 * The last number taken, 0 when none.
+	 *
+	 * @param string $name Sequence name.
+	 * @return int
+	 * @throws SequenceUnavailable When the table is missing.
+	 */
+	public static function peek( string $name ): int {
+		global $wpdb;
+		$table = self::table();
+
+		$suppress = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- live counter, never cached; the table name is ours.
+		$n = $wpdb->get_var( $wpdb->prepare( "SELECT n FROM {$table} WHERE name = %s", $name ) );
+		$wpdb->suppress_errors( $suppress );
+
+		if ( '' !== $wpdb->last_error ) {
+			throw new SequenceUnavailable( $wpdb->last_error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- not output.
+		}
+		return (int) $n;
+	}
+
+	/**
+	 * Set the last number taken to $n, only when $n is greater than it now: a sequence never goes down,
+	 * so no number is reused. Used for a starting number.
+	 *
+	 * @param string $name Sequence name.
+	 * @param int    $n    The new last number taken.
+	 * @return bool Whether the sequence changed.
+	 * @throws SequenceUnavailable When the table is missing.
+	 */
+	public static function raise_to( string $name, int $n ): bool {
+		global $wpdb;
+		if ( $n < 1 ) {
+			return false;
+		}
+		$table = self::table();
+
+		// Affected rows: 1 inserted, 2 raised, 0 already at or above $n.
+		$sql = $wpdb->prepare(
+			"INSERT INTO {$table} (name, n) VALUES (%s, %d) ON DUPLICATE KEY UPDATE n = GREATEST(n, %d)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name is ours.
+			$name,
+			$n,
+			$n
+		);
+		return self::run( $sql, $name ) > 0;
+	}
+
+	/**
+	 * Run a write without printing or logging the database error, and turn a failure into an exception.
+	 *
+	 * @param string $sql  Prepared statement.
+	 * @param string $name Sequence name, for the message.
+	 * @return int Affected rows.
+	 * @throws SequenceUnavailable When the statement fails.
+	 */
+	private static function run( string $sql, string $name ): int {
+		global $wpdb;
+
+		$suppress = $wpdb->suppress_errors( true );
+		$result   = $wpdb->query( $sql ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- prepared by the caller.
+		$wpdb->suppress_errors( $suppress );
+
+		if ( false === $result ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- not output.
+			throw new SequenceUnavailable( sprintf( 'Sequence "%s" is unavailable: %s', $name, $wpdb->last_error ) );
+		}
+		return (int) $result;
+	}
+}

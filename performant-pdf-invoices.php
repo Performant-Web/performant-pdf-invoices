@@ -35,4 +35,5 @@ if ( ! Performant\PdfInvoices\Requirements::are_met( PHP_VERSION, get_bloginfo( 
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\PdfInvoices\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( Performant\PdfInvoices\Sequence::class, 'install' ) );
 add_action( 'plugins_loaded', array( Performant\PdfInvoices\Plugin::class, 'boot' ) );

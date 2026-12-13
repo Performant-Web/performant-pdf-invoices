@@ -1,0 +1,78 @@
+{
+	"version": 1,
+	"type": "packing-slip",
+	"document": {
+		"number": "",
+		"date": ""
+	},
+	"shop": {
+		"name": "Fixture Coffee Roasters",
+		"address": [
+			"12 Bean Street",
+			"1011 AB Amsterdam",
+			"Netherlands"
+		],
+		"tax_id": "NL123456789B01",
+		"logo": 0,
+		"accent": "#1d6b52",
+		"footer": "Thank you for your order. Payment terms: 14 days."
+	},
+	"order": {
+		"id": 101,
+		"number": "1001",
+		"date": "2026-11-30T16:40:00+00:00",
+		"status": "completed",
+		"currency": "EUR",
+		"payment_method": "Bank transfer",
+		"customer_note": "Please leave at the door."
+	},
+	"billing": {
+		"name": "Ada Lovelace",
+		"company": "Analytical Engines Ltd",
+		"address": [
+			"1 Babbage Road",
+			"London",
+			"SW1A 1AA",
+			"United Kingdom"
+		],
+		"email": "ada@example.test",
+		"phone": "+44 20 7946 0000"
+	},
+	"shipping": {
+		"name": "Ada Lovelace",
+		"company": "",
+		"address": [
+			"2 Difference Lane",
+			"London",
+			"SW1A 2AA",
+			"United Kingdom"
+		],
+		"method": "Flat rate"
+	},
+	"lines": [
+		{
+			"name": "Espresso beans",
+			"sku": "ESP-1KG",
+			"meta": [],
+			"quantity": 2
+		},
+		{
+			"name": "Filter grinder",
+			"sku": "GRD-01",
+			"meta": [
+				[
+					"Colour",
+					"Black"
+				],
+				[
+					"Burr",
+					"Steel"
+				]
+			],
+			"quantity": 1
+		}
+	],
+	"totals": [],
+	"locale": "en_GB",
+	"rtl": false
+}
