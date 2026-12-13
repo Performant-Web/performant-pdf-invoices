@@ -28,9 +28,22 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		self::maybe_upgrade();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfpdf_loaded' );
+	}
+
+	/**
+	 * Bring the database schema up to date, in admin and cron requests only: a front-end request runs no
+	 * version check and no query (SPEC §5.6, §8).
+	 */
+	public static function maybe_upgrade(): void {
+		if ( ! is_admin() && ! wp_doing_cron() ) {
+			return;
+		}
+		Sequence::maybe_install();
 	}
 }
