@@ -18,6 +18,9 @@ risk:high:
           - "composer.lock"
           - "package.json"
           - "package-lock.json"
+          # The bundled libraries and the script that builds them (bin/prefix)
+          - "vendor-prefixed/**"
+          - "bin/prefix"
           # Data deletion and paid features
           - "uninstall.php"
           - "src/Pro/**"
