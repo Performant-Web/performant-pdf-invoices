@@ -10,112 +10,151 @@
 
 // phpcs:ignoreFile -- stubs mirror WooCommerce's own names.
 
-class WC_DateTime extends DateTime {}
+namespace {
+	class WC_DateTime extends DateTime {}
 
-class WC_Product {
-	/** @return string */
-	public function get_sku( string $context = 'view' ) {}
-}
+	class WC_Product {
+		/** @return string */
+		public function get_sku( string $context = 'view' ) {}
+	}
 
-class WC_Order_Item {
-	/** @return int */
-	public function get_id() {}
-	/** @return string */
-	public function get_name( string $context = 'view' ) {}
-	/** @return array<string, object{key: string, value: mixed, display_key: string, display_value: string}> */
-	public function get_formatted_meta_data( string $hideprefix = '_', bool $include_all = false ) {}
-}
+	class WC_Order_Item {
+		/** @return int */
+		public function get_id() {}
+		/** @return string */
+		public function get_name( string $context = 'view' ) {}
+		/** @return array<string, object{key: string, value: mixed, display_key: string, display_value: string}> */
+		public function get_formatted_meta_data( string $hideprefix = '_', bool $include_all = false ) {}
+	}
 
-class WC_Order_Item_Product extends WC_Order_Item {
-	/** @return WC_Product|false|null */
-	public function get_product() {}
-	/** @return int|float */
-	public function get_quantity( string $context = 'view' ) {}
-}
+	class WC_Order_Item_Product extends WC_Order_Item {
+		/** @return WC_Product|false|null */
+		public function get_product() {}
+		/** @return int|float */
+		public function get_quantity( string $context = 'view' ) {}
+	}
 
-class WC_Order {
-	/** @return int */
-	public function get_id() {}
-	/** @return string */
-	public function get_order_number() {}
-	/** @return WC_DateTime|null */
-	public function get_date_created( string $context = 'view' ) {}
-	/** @return string */
-	public function get_status( string $context = 'view' ) {}
-	/** @return string */
-	public function get_currency( string $context = 'view' ) {}
-	/** @return bool */
-	public function get_prices_include_tax( string $context = 'view' ) {}
-	/** @return string */
-	public function get_payment_method_title( string $context = 'view' ) {}
-	/** @return string */
-	public function get_customer_note( string $context = 'view' ) {}
-	/** @return string */
-	public function get_formatted_billing_full_name() {}
-	/** @return string */
-	public function get_formatted_shipping_full_name() {}
-	/** @return string */
-	public function get_billing_company( string $context = 'view' ) {}
-	/** @return string */
-	public function get_billing_email( string $context = 'view' ) {}
-	/** @return string */
-	public function get_billing_phone( string $context = 'view' ) {}
-	/** @return string */
-	public function get_shipping_company( string $context = 'view' ) {}
-	/** @return array<string, string> */
-	public function get_address( string $address_type = 'billing' ) {}
-	/** @return bool */
-	public function has_shipping_address() {}
-	/** @return string */
-	public function get_shipping_method() {}
+	class WC_Order {
+		/** @return int */
+		public function get_id() {}
+		/** @return string */
+		public function get_order_number() {}
+		/** @return WC_DateTime|null */
+		public function get_date_created( string $context = 'view' ) {}
+		/** @return string */
+		public function get_status( string $context = 'view' ) {}
+		/** @return string */
+		public function get_currency( string $context = 'view' ) {}
+		/** @return bool */
+		public function get_prices_include_tax( string $context = 'view' ) {}
+		/** @return string */
+		public function get_payment_method_title( string $context = 'view' ) {}
+		/** @return string */
+		public function get_customer_note( string $context = 'view' ) {}
+		/** @return string */
+		public function get_formatted_billing_full_name() {}
+		/** @return string */
+		public function get_formatted_shipping_full_name() {}
+		/** @return string */
+		public function get_billing_company( string $context = 'view' ) {}
+		/** @return string */
+		public function get_billing_email( string $context = 'view' ) {}
+		/** @return string */
+		public function get_billing_phone( string $context = 'view' ) {}
+		/** @return string */
+		public function get_shipping_company( string $context = 'view' ) {}
+		/** @return array<string, string> */
+		public function get_address( string $address_type = 'billing' ) {}
+		/** @return bool */
+		public function has_shipping_address() {}
+		/** @return string */
+		public function get_shipping_method() {}
+		/**
+		 * @param string|string[] $types Item types.
+		 * @return array<int, WC_Order_Item>
+		 */
+		public function get_items( $types = 'line_item' ) {}
+		/**
+		 * @param mixed $item Item.
+		 * @return float
+		 */
+		public function get_item_subtotal( $item, bool $inc_tax = false, bool $round = true ) {}
+		/**
+		 * @param mixed $item Item.
+		 * @return float
+		 */
+		public function get_line_subtotal( $item, bool $inc_tax = false, bool $round = true ) {}
+		/** @return array<string, array{label: string, value: string}> */
+		public function get_order_item_totals( string $tax_display = '' ) {}
+		/** @return mixed */
+		public function get_meta( string $key = '', bool $single = true, string $context = 'view' ) {}
+		/** @return void */
+		public function read_meta_data( bool $force_read = false ) {}
+		/**
+		 * @param mixed $value Value.
+		 * @return void
+		 */
+		public function update_meta_data( string $key, $value, int $meta_id = 0 ) {}
+		/** @return int */
+		public function save() {}
+		/** @return int */
+		public function add_order_note( string $note, int $is_customer_note = 0, bool $added_by_user = false ) {}
+	}
+
+	class WC_Countries {
+		/**
+		 * @param array<string, string> $args Address parts.
+		 * @return string
+		 */
+		public function get_formatted_address( array $args = array(), string $separator = '<br/>' ) {}
+	}
+
+	class WooCommerce {
+		/** @var WC_Countries */
+		public $countries;
+	}
+
+	/** @return WooCommerce */
+	function WC() {}
+
 	/**
-	 * @param string|string[] $types Item types.
-	 * @return array<int, WC_Order_Item>
-	 */
-	public function get_items( $types = 'line_item' ) {}
-	/**
-	 * @param mixed $item Item.
-	 * @return float
-	 */
-	public function get_item_subtotal( $item, bool $inc_tax = false, bool $round = true ) {}
-	/**
-	 * @param mixed $item Item.
-	 * @return float
-	 */
-	public function get_line_subtotal( $item, bool $inc_tax = false, bool $round = true ) {}
-	/** @return array<string, array{label: string, value: string}> */
-	public function get_order_item_totals( string $tax_display = '' ) {}
-}
-
-class WC_Countries {
-	/**
-	 * @param array<string, string> $args Address parts.
+	 * @param float|string $price Price.
+	 * @param array<string, mixed> $args Arguments.
 	 * @return string
 	 */
-	public function get_formatted_address( array $args = array(), string $separator = '<br/>' ) {}
+	function wc_price( $price, array $args = array() ) {}
+
+	/** @return int */
+	function wc_get_price_decimals() {}
+
+	/**
+	 * @param float|string $number Number.
+	 * @param int|false|string $dp Decimal places.
+	 * @return string
+	 */
+	function wc_format_decimal( $number, $dp = false, bool $trim_zeros = false ) {}
+
+	/** @return Automattic\WooCommerce\Container */
+	function wc_get_container() {}
 }
 
-class WooCommerce {
-	/** @var WC_Countries */
-	public $countries;
+namespace Automattic\WooCommerce {
+	class Container {
+		/**
+		 * @template T of object
+		 * @param class-string<T> $id Class name.
+		 * @return T
+		 */
+		public function get( string $id ) {}
+	}
 }
 
-/** @return WooCommerce */
-function WC() {}
-
-/**
- * @param float|string $price Price.
- * @param array<string, mixed> $args Arguments.
- * @return string
- */
-function wc_price( $price, array $args = array() ) {}
-
-/** @return int */
-function wc_get_price_decimals() {}
-
-/**
- * @param float|string $number Number.
- * @param int|false|string $dp Decimal places.
- * @return string
- */
-function wc_format_decimal( $number, $dp = false, bool $trim_zeros = false ) {}
+namespace Automattic\WooCommerce\Caches {
+	class OrderCache {
+		/**
+		 * @param int|string $id Order ID.
+		 * @return bool
+		 */
+		public function remove( $id ) {}
+	}
+}
