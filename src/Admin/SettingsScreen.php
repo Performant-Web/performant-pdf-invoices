@@ -10,7 +10,8 @@ namespace Performant\PdfInvoices\Admin;
 use Performant\PdfInvoices\Settings;
 
 /**
- * Builds the screen with the Settings API. Hooked from Plugin::boot() in admin requests only.
+ * Builds the screen with the Settings API, with a Status tab (StatusScreen) beside it. Hooked from
+ * Plugin::boot() in admin requests only.
  */
 final class SettingsScreen {
 
@@ -81,7 +82,7 @@ final class SettingsScreen {
 	 * @param string $hook_suffix The current screen's hook suffix.
 	 */
 	public function enqueue( $hook_suffix ): void {
-		if ( '' === $this->hook_suffix || $hook_suffix !== $this->hook_suffix ) {
+		if ( '' === $this->hook_suffix || $hook_suffix !== $this->hook_suffix || StatusScreen::TAB === self::current_tab() ) {
 			return;
 		}
 		wp_enqueue_media();
@@ -101,7 +102,15 @@ final class SettingsScreen {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			return;
 		}
+		$tab = self::current_tab();
 		echo '<div class="wrap"><h1>' . esc_html( get_admin_page_title() ) . '</h1>';
+		$this->print_tabs( $tab );
+		if ( StatusScreen::TAB === $tab ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a page number for a read-only list.
+			( new StatusScreen() )->render( isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1 );
+			echo '</div>';
+			return;
+		}
 		// WordPress prints "Settings saved." itself only under Settings; this screen is under WooCommerce.
 		settings_errors();
 		echo '<form method="post" action="options.php">';
@@ -109,6 +118,52 @@ final class SettingsScreen {
 		do_settings_sections( self::SLUG );
 		submit_button();
 		echo '</form></div>';
+	}
+
+	/**
+	 * The screen's URL, on a tab ('' for Settings).
+	 *
+	 * @param string $tab The tab.
+	 */
+	public static function url( string $tab = '' ): string {
+		$args = array( 'page' => self::SLUG );
+		if ( '' !== $tab ) {
+			$args['tab'] = $tab;
+		}
+		return add_query_arg( $args, admin_url( 'admin.php' ) );
+	}
+
+	/**
+	 * The open tab: '' for Settings, or StatusScreen::TAB.
+	 */
+	public static function current_tab(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which tab to show; changes nothing.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		return StatusScreen::TAB === $tab ? $tab : '';
+	}
+
+	/**
+	 * WordPress's tab bar: Settings and Status.
+	 *
+	 * @param string $current The open tab.
+	 */
+	private function print_tabs( string $current ): void {
+		$tabs = array(
+			''                => __( 'Settings', 'performant-pdf-invoices' ),
+			StatusScreen::TAB => __( 'Status', 'performant-pdf-invoices' ),
+		);
+		printf( '<nav class="nav-tab-wrapper wp-clearfix" aria-label="%s">', esc_attr__( 'PDF Invoices screens', 'performant-pdf-invoices' ) );
+		foreach ( $tabs as $tab => $label ) {
+			$open = $tab === $current;
+			printf(
+				'<a href="%s" class="nav-tab%s"%s>%s</a>',
+				esc_url( self::url( $tab ) ),
+				$open ? ' nav-tab-active' : '',
+				$open ? ' aria-current="page"' : '',
+				esc_html( $label )
+			);
+		}
+		echo '</nav>';
 	}
 
 	/**

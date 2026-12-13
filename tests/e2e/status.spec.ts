@@ -1,0 +1,146 @@
+import { execFileSync } from 'node:child_process';
+import type { Browser, Page } from '@playwright/test';
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+
+const SCREEN = 'admin.php?page=perfpdf&tab=status';
+
+// WP-CLI on the site under test: directly when the tests run in the site's container (bin/check), else wp-env.
+function wp( ...args: string[] ): string {
+	if ( process.env.PERFPDF_WP_ROOT ) {
+		return execFileSync( 'wp', args, { cwd: process.env.PERFPDF_WP_ROOT, encoding: 'utf8' } );
+	}
+	return execFileSync( 'npx', [ 'wp-env', 'run', 'tests-cli', 'wp', ...args ], { encoding: 'utf8' } );
+}
+
+// A test site only: start the invoice numbers again and use the default settings, so the first invoice is 1.
+function resetNumbering(): void {
+	wp(
+		'eval',
+		'global $wpdb; $wpdb->suppress_errors( true ); $wpdb->query( "DELETE FROM " . Performant\\PdfInvoices\\Sequence::table() ); delete_option( "perfpdf_settings" );'
+	);
+}
+
+// Log in through the form's POST, without loading the dashboard it redirects to (as settings.spec.ts).
+async function logInAs( browser: Browser, baseURL: string, username: string, password: string ): Promise< Page > {
+	const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+	await context.request.get( '/wp-login.php' );
+	const response = await context.request.post( '/wp-login.php', {
+		form: { log: username, pwd: password, testcookie: '1', 'wp-submit': 'Log In', redirect_to: `${ baseURL }/wp-admin/profile.php` },
+		maxRedirects: 0,
+	} );
+	expect( response.status(), `log in as ${ username }` ).toBe( 302 );
+	return context.newPage();
+}
+
+// axe-core comes with @wordpress/scripts (through eslint-plugin-jsx-a11y): no dependency of our own.
+async function seriousViolations( page: Page ): Promise< string[] > {
+	await page.addScriptTag( { path: require.resolve( 'axe-core/axe.min.js' ) } );
+	const results = await page.evaluate( () =>
+		( window as unknown as { axe: { run: ( context: unknown, options: unknown ) => Promise< { violations: { id: string; impact: string | null; nodes: unknown[] }[] } > } } ).axe.run(
+			{ include: [ '#wpbody-content .wrap' ] },
+			{ runOnly: [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice' ] }
+		)
+	);
+	return results.violations
+		.filter( ( v ) => v.impact === 'serious' || v.impact === 'critical' )
+		.map( ( v ) => `${ v.id } (${ v.impact }, ${ v.nodes.length } nodes)` );
+}
+
+test.describe( 'Status tab', () => {
+	const password = `Pw-${ Date.now() }-perfpdf!`;
+	const users: Record< string, { id: number; username: string } > = {};
+	let orderId = 0;
+
+	test.beforeAll( async ( { requestUtils } ) => {
+		await requestUtils.rest( {
+			method: 'PUT',
+			path: '/wp/v2/plugins/performant-pdf-invoices/performant-pdf-invoices',
+			data: { status: 'active' },
+		} );
+		for ( const role of [ 'shop_manager', 'customer' ] ) {
+			const username = `perfpdf-status-${ role }-${ Date.now() }`;
+			const user = ( await requestUtils.rest( {
+				method: 'POST',
+				path: '/wp/v2/users',
+				data: { username, password, email: `${ username }@example.com`, roles: [ role ] },
+			} ) ) as { id: number };
+			users[ role ] = { id: user.id, username };
+		}
+		resetNumbering();
+		const order = ( await requestUtils.rest( {
+			method: 'POST',
+			path: '/wc/v3/orders',
+			data: {
+				status: 'processing',
+				billing: { first_name: 'Erika', last_name: 'Statusfrau', country: 'DE', email: 'erika@example.com' },
+				fee_lines: [ { name: 'Consulting', total: '10.00' } ],
+			},
+		} ) ) as { id: number };
+		orderId = order.id;
+		wp( 'eval', `Performant\\PdfInvoices\\Documents::issue( wc_get_order( ${ orderId } ) );` );
+	} );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		if ( orderId ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/orders/${ orderId }`, params: { force: true } } );
+		}
+		for ( const { id } of Object.values( users ) ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ id }`, params: { force: true, reassign: 1 } } );
+		}
+		resetNumbering();
+	} );
+
+	test( 'a shop manager sees the issued invoice', async ( { browser, baseURL } ) => {
+		const page = await logInAs( browser, baseURL!, users.shop_manager.username, password );
+		await page.goto( `/wp-admin/${ SCREEN }` );
+		await expect( page.getByRole( 'navigation', { name: 'PDF Invoices screens' } ).getByRole( 'link', { name: 'Status' } ) ).toHaveAttribute( 'aria-current', 'page' );
+		const table = page.getByRole( 'table', { name: 'Issued invoices' } );
+		const row = table.getByRole( 'row' ).filter( { hasText: 'Erika Statusfrau' } );
+		await expect( row ).toHaveCount( 1 );
+		await expect( row.getByRole( 'cell' ).first() ).toHaveText( '1' );
+		await expect( row.getByRole( 'link' ) ).toHaveAttribute( 'href', new RegExp( `id=${ orderId }|post=${ orderId }` ) );
+		await page.screenshot( { path: test.info().outputPath( 'status-tab.png' ), fullPage: true } );
+		await page.context().close();
+	} );
+
+	test( 'a customer cannot open the tab', async ( { browser, baseURL } ) => {
+		// As settings.spec.ts: WooCommerce may send customers to My account before WordPress checks the page.
+		const page = await logInAs( browser, baseURL!, users.customer.username, password );
+		await page.goto( `/wp-admin/${ SCREEN }` );
+		await expect( page.getByRole( 'table', { name: 'Issued invoices' } ) ).toHaveCount( 0 );
+		if ( new URL( page.url() ).pathname.startsWith( '/wp-admin/' ) ) {
+			await expect( page.getByText( 'Sorry, you are not allowed to access this page.' ) ).toBeVisible();
+		}
+		await page.context().close();
+	} );
+
+	test( 'the tabs and the table work from the keyboard', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'admin.php', 'page=perfpdf' );
+		await expect( page.getByRole( 'navigation', { name: 'PDF Invoices screens' } ).getByRole( 'link', { name: 'Settings' } ) ).toHaveAttribute( 'aria-current', 'page' );
+
+		await page.locator( '.nav-tab-wrapper a' ).first().focus();
+		await page.keyboard.press( 'Tab' );
+		await expect( page.locator( ':focus' ) ).toHaveText( 'Status' );
+		await page.keyboard.press( 'Enter' );
+		await expect( page ).toHaveURL( /tab=status/ );
+		await expect( page.locator( '.nav-tab-active' ) ).toHaveText( 'Status' );
+
+		// From the open tab, Tab reaches the order links.
+		await page.locator( '.nav-tab-active' ).focus();
+		let reached = '';
+		for ( let i = 0; i < 10 && ! reached; i++ ) {
+			await page.keyboard.press( 'Tab' );
+			const href = await page.evaluate( () => ( document.activeElement as HTMLAnchorElement | null )?.closest( 'table' ) ? ( document.activeElement as HTMLAnchorElement ).href : '' );
+			reached = href;
+		}
+		expect( reached ).toMatch( new RegExp( `id=${ orderId }|post=${ orderId }` ) );
+		await page.keyboard.press( 'Enter' );
+		await expect( page ).toHaveURL( new RegExp( `id=${ orderId }|post=${ orderId }` ) );
+	} );
+
+	test( 'axe-core finds no serious or critical violation', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
+		await expect( page.getByRole( 'table', { name: 'Issued invoices' } ) ).toBeVisible();
+		expect( await seriousViolations( page ) ).toEqual( [] );
+	} );
+} );

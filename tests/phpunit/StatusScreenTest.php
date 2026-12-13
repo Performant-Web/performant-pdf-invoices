@@ -1,0 +1,325 @@
+<?php
+/**
+ * The Status tab: every issued invoice, newest first, from its issue-time record (#27; F5, P5).
+ *
+ * @package Performant\PdfInvoices
+ */
+
+namespace Performant\PdfInvoices\Tests;
+
+use Automattic\WooCommerce\Utilities\OrderUtil;
+use Performant\PdfInvoices\Admin\SettingsScreen;
+use Performant\PdfInvoices\Admin\StatusScreen;
+use Performant\PdfInvoices\Documents;
+use Performant\PdfInvoices\Sequence;
+use Performant\PdfInvoices\Settings;
+use WP_UnitTestCase;
+
+/**
+ * Covers src/Admin/StatusScreen.php and the tabs in src/Admin/SettingsScreen.php.
+ *
+ * Documents::issue() commits the suite's open transaction (see DocumentsTest), so tear_down() deletes the orders.
+ */
+class StatusScreenTest extends WP_UnitTestCase {
+
+	private const TIMEZONE = 'Pacific/Kiritimati';
+
+	/**
+	 * Orders made by the current test, deleted in tear_down().
+	 *
+	 * @var int[]
+	 */
+	private array $order_ids = array();
+
+	public static function set_up_before_class() {
+		parent::set_up_before_class();
+		Sequence::install();
+	}
+
+	public static function tear_down_after_class() {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		parent::tear_down_after_class();
+	}
+
+	public function set_up() {
+		parent::set_up();
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not installed in this test environment.' );
+		}
+		$this->empty_sequences();
+		update_option( 'timezone_string', self::TIMEZONE );
+		update_option( 'date_format', 'Y-m-d H:i' );
+	}
+
+	public function tear_down() {
+		global $wpdb;
+		unset( $_GET['tab'], $_GET['paged'], $GLOBALS['title'] );
+		if ( class_exists( 'WooCommerce' ) ) {
+			$this->delete_orders();
+			delete_option( Settings::OPTION );
+			$this->empty_sequences();
+			$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+		parent::tear_down();
+	}
+
+	public function test_lists_issued_invoices_newest_first_from_the_record() {
+		$oldest = $this->issued( 'Anna Alt', '-3 days' );
+		$middle = $this->issued( 'Bernd Mittel', '-2 days' );
+		$newest = $this->issued( 'Carla Neu', '-1 day' );
+		$this->order( 'Not Issued', '-1 hour' );
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( '<caption>Issued invoices</caption>', $html );
+		$this->assertSame( 5, substr_count( $html, '<th scope="col">' ) );
+		$rows = $this->rows( $html );
+		$this->assertCount( 3, $rows );
+		foreach ( array( $newest, $middle, $oldest ) as $i => $order ) {
+			$record = Documents::get( $this->fresh( $order ) );
+			$this->assertStringStartsWith( '<tr><td>' . $record['formatted'] . '</td>', $rows[ $i ] );
+			$this->assertStringContainsString( sprintf( '<a href="%s">#%s</a>', esc_url( $order->get_edit_order_url() ), $order->get_order_number() ), $rows[ $i ] );
+			$local = ( new \DateTimeImmutable( $record['date'] ) )->setTimezone( new \DateTimeZone( self::TIMEZONE ) );
+			$utc   = ( new \DateTimeImmutable( $record['date'] ) )->format( 'Y-m-d\TH:i:s\Z' );
+			$this->assertStringContainsString( sprintf( '<time datetime="%s">%s</time>', $utc, $local->format( 'Y-m-d H:i' ) ), $rows[ $i ] );
+			$this->assertStringContainsString( '<td>' . $record['data']['billing']['name'] . '</td>', $rows[ $i ] );
+			$this->assertStringContainsString( '<td>' . esc_html( $this->snapshot_total( $record ) ) . '</td>', $rows[ $i ] );
+			$this->assertStringNotContainsString( 'Record changed', $rows[ $i ] );
+		}
+		$this->assertSame( array( '3', '2', '1' ), array_map( array( $this, 'invoice_number' ), $rows ) );
+		$this->assertStringContainsString( 'Carla Neu', $rows[0] );
+	}
+
+	public function test_the_customer_is_the_snapshots_not_the_live_orders() {
+		$order = $this->issued( 'Erika Mustermann', '-1 day' );
+		$order = $this->fresh( $order );
+		$order->set_billing_first_name( 'Renamed' );
+		$order->set_billing_last_name( 'Later' );
+		$order->save();
+
+		$html = $this->render();
+		$this->assertStringContainsString( '<td>Erika Mustermann</td>', $html );
+		$this->assertStringNotContainsString( 'Renamed', $html );
+	}
+
+	public function test_a_record_edited_in_the_database_is_flagged() {
+		global $wpdb;
+		$order = $this->issued( 'Erika Mustermann', '-1 day' );
+		$this->issued( 'Untouched Person', '-2 days' );
+
+		$record = Documents::get( $this->fresh( $order ) );
+
+		$record['data']['billing']['name'] = 'Someone Else';
+
+		$where = array(
+			OrderUtil::custom_orders_table_usage_is_enabled() ? 'order_id' : 'post_id' => $order->get_id(),
+			'meta_key' => Documents::META, // phpcs:ignore WordPress.DB.SlowDBQuery
+		);
+		$wpdb->update( OrderUtil::get_table_for_order_meta(), array( 'meta_value' => maybe_serialize( $record ) ), $where ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery
+		wp_cache_flush();
+
+		$rows = $this->rows( $this->render() );
+		$this->assertCount( 2, $rows );
+		$this->assertStringContainsString( 'Record changed outside the plugin', $rows[0] );
+		$this->assertStringContainsString( 'color:#d63638', $rows[0] );
+		$this->assertStringNotContainsString( 'Download', $rows[0] );
+		$this->assertStringNotContainsString( 'Record changed', $rows[1] );
+	}
+
+	public function test_twenty_rows_a_page() {
+		for ( $i = 25; $i > 0; $i-- ) {
+			$this->issued( "Customer {$i}", "-{$i} hours" );
+		}
+
+		$first = $this->render( 1 );
+		$this->assertCount( 20, $this->rows( $first ) );
+		$this->assertStringContainsString( 'class="page-numbers current"', $first );
+		$this->assertMatchesRegularExpression( '#href="[^"]*page=perfpdf&\#0?38;tab=status&\#0?38;paged=2"#', $first );
+		$this->assertCount( 5, $this->rows( $this->render( 2 ) ) );
+	}
+
+	public function test_with_no_invoices_the_empty_state_shows() {
+		$this->order( 'Not Issued', '-1 day' );
+		$html = $this->render();
+		$this->assertStringContainsString( 'No invoices yet. An invoice is created when an order reaches a status you chose in Settings', $html );
+		$this->assertStringNotContainsString( '<table', $html );
+	}
+
+	public function test_works_with_hpos_off() {
+		$this->assertTrue( OrderUtil::custom_orders_table_usage_is_enabled() );
+		update_option( 'woocommerce_custom_orders_table_enabled', 'no' );
+		try {
+			$this->assertFalse( OrderUtil::custom_orders_table_usage_is_enabled() );
+			$this->issued( 'Posts Person', '-2 days' );
+			$newer = $this->issued( 'Newer Posts Person', '-1 day' );
+			$this->assertNotEmpty( get_post_meta( $newer->get_id(), Documents::META, true ), 'The order is stored as a post.' );
+
+			$rows = $this->rows( $this->render() );
+			$this->assertCount( 2, $rows );
+			$this->assertStringContainsString( 'Newer Posts Person', $rows[0] );
+			$this->assertStringContainsString( esc_url( $newer->get_edit_order_url() ), $rows[0] );
+		} finally {
+			// Delete while their data store is still the one in use.
+			$this->delete_orders();
+			update_option( 'woocommerce_custom_orders_table_enabled', 'yes' );
+		}
+	}
+
+	public function test_rendering_loads_no_pdf_code() {
+		global $wpdb;
+		$this->issued( 'Erika Mustermann', '-1 day' );
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the worker has its own connection.
+
+		// A fresh process, since other tests in this run load the PDF libraries.
+		$config = ( getenv( 'WP_TESTS_DIR' ) ? getenv( 'WP_TESTS_DIR' ) : '/wordpress-phpunit' ) . '/wp-tests-config.php';
+		$cmd    = array( PHP_BINARY, __DIR__ . '/fixtures/status-worker.php', $config, $wpdb->prefix );
+		$pipes  = array();
+		$io     = array(
+			1 => array( 'pipe', 'w' ),
+			2 => array( 'pipe', 'w' ),
+		);
+		$proc   = proc_open( $cmd, $io, $pipes ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- a clean process is the point.
+		$this->assertIsResource( $proc );
+		$out = (string) stream_get_contents( $pipes[1] );
+		$err = (string) stream_get_contents( $pipes[2] );
+		$this->assertSame( 0, proc_close( $proc ), $err . $out );
+
+		$this->assertStringContainsString( "ROWS 1\n", $out, $err . $out );
+		$this->assertStringContainsString( "VENDOR no\n", $out, $err . $out );
+	}
+
+	public function test_the_tabs_mark_the_open_one() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_GET['tab']      = 'status';
+		$GLOBALS['title'] = 'PDF Invoices'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- what admin-header.php sets.
+		ob_start();
+		( new SettingsScreen() )->render();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( '<nav class="nav-tab-wrapper', $html );
+		$this->assertMatchesRegularExpression( '#<a href="[^"]*page=perfpdf" class="nav-tab">Settings</a>#', $html );
+		$this->assertMatchesRegularExpression( '#<a href="[^"]*page=perfpdf&\#038;tab=status" class="nav-tab nav-tab-active" aria-current="page">Status</a>#', $html );
+		$this->assertStringNotContainsString( 'options.php', $html );
+
+		$_GET['tab'] = 'anything';
+		$this->assertSame( '', SettingsScreen::current_tab() );
+	}
+
+	/**
+	 * The tab's list, as HTML.
+	 *
+	 * @param int $page The page.
+	 */
+	private function render( int $page = 1 ): string {
+		ob_start();
+		( new StatusScreen() )->render( $page );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The table's body rows.
+	 *
+	 * @param string $html The list.
+	 * @return list<string>
+	 */
+	private function rows( string $html ): array {
+		preg_match_all( '#<tr><td>.*?</tr>#s', $html, $matches );
+		return $matches[0];
+	}
+
+	/**
+	 * The Invoice column's text.
+	 *
+	 * @param string $row A row.
+	 */
+	private function invoice_number( string $row ): string {
+		preg_match( '#^<tr><td>([^<]*)#', $row, $match );
+		return trim( $match[1] );
+	}
+
+	/**
+	 * The snapshot's order total.
+	 *
+	 * @param array<string, mixed> $record The record.
+	 */
+	private function snapshot_total( array $record ): string {
+		$rows = wp_list_pluck( $record['data']['totals'], 'value', 'key' );
+		$this->assertArrayHasKey( 'order_total', $rows );
+		return $rows['order_total'];
+	}
+
+	/**
+	 * An order with its invoice issued.
+	 *
+	 * @param string $name    Billing name.
+	 * @param string $created When the order was created, relative to now.
+	 */
+	private function issued( string $name, string $created ): \WC_Order {
+		$order = $this->order( $name, $created );
+		$this->assertIsArray( Documents::issue( $order ) );
+		return $order;
+	}
+
+	/**
+	 * A saved order with one line.
+	 *
+	 * @param string $name    Billing name.
+	 * @param string $created When the order was created, relative to now.
+	 */
+	private function order( string $name, string $created ): \WC_Order {
+		list( $first, $last ) = explode( ' ', $name, 2 );
+		$order                = wc_create_order();
+		$order->set_billing_first_name( $first );
+		$order->set_billing_last_name( $last );
+		$order->set_billing_country( 'DE' );
+		$order->set_date_created( strtotime( $created ) );
+		$item = new \WC_Order_Item_Product();
+		$item->set_props(
+			array(
+				'name'     => 'Notebook',
+				'quantity' => 2,
+				'subtotal' => 20,
+				'total'    => 20,
+			)
+		);
+		$order->add_item( $item );
+		$order->calculate_totals( false );
+		$order->save();
+		$this->order_ids[] = $order->get_id();
+		return $order;
+	}
+
+	/**
+	 * The order as the database has it now, not a cached copy.
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private function fresh( \WC_Order $order ): \WC_Order {
+		wp_cache_flush();
+		$fresh = wc_get_order( $order->get_id() );
+		$this->assertInstanceOf( \WC_Order::class, $fresh );
+		return $fresh;
+	}
+
+	/**
+	 * Delete this test's orders.
+	 */
+	private function delete_orders(): void {
+		foreach ( $this->order_ids as $id ) {
+			$order = wc_get_order( $id );
+			if ( $order ) {
+				$order->delete( true );
+			}
+		}
+		$this->order_ids = array();
+	}
+
+	/**
+	 * Remove every sequence row.
+	 */
+	private function empty_sequences(): void {
+		global $wpdb;
+		$wpdb->query( 'DELETE FROM ' . Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+}
