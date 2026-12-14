@@ -216,6 +216,8 @@ check_e2e() {
 # load makes no more queries with the plugin active than without it. Measured
 # with `wp profile stage` (all stages' queries), twice each way after a warm-up
 # load, taking the lower count. Our plugin is re-activated however it ends.
+# A profile run that crashes, prints no rows or counts 0 queries fails the
+# step (#11): a crash once counted as 0 and passed without measuring.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -223,23 +225,41 @@ check_budget() {
 		skip Budget "wp profile isn't in this image yet"
 		return 0
 	fi
+	# A front-end load with WooCommerce, Action Scheduler and Query Monitor
+	# needs more than PHP's default 128M. The image's wp is the phar, which
+	# ignores WP_CLI_PHP_ARGS (only WP-CLI's bash launcher reads it), so the
+	# limit goes to php directly.
 	# shellcheck disable=SC2016 # expands inside the stack
 	step budget budget.log 'set -e
 		w() { runuser -u www-data -- wp "$@"; }
+		profile() { runuser -u www-data -- php -d memory_limit=512M "$(command -v wp)" profile stage --fields=stage,query_count --format=csv 2>&1; }
+		queries() {
+			local out n first
+			if out=$(profile); then
+				n=$(printf "%s\n" "$out" | awk -F, "NR > 1 && \$2 ~ /^[0-9]+\$/ { s += \$2; r++ } END { if (r) print s }")
+				[ "${n:-0}" -gt 0 ] && { echo "$n"; return 0; }
+			fi
+			first=$(printf "%s\n" "$out" | grep -m1 -iE "allowed memory|fatal" || printf "%s\n" "$out" | grep -m1 -E "^(Error|Warning):" || printf "%s\n" "$out" | grep -m1 . || echo "no output")
+			[ -n "$n" ] && first="0 queries counted"
+			printf "%s\n" "$out" >&2
+			echo "wp profile failed: $first" >&2
+			return 1
+		}
+		lower() { local a b; a=$(queries) || return 1; b=$(queries) || return 1; [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		queries() { w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
-		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		trap "w plugin activate performant-pdf-invoices $net --quiet" EXIT
-		queries >/dev/null
-		on=$(lower)
+		queries >/dev/null || exit 1
+		on=$(lower) || exit 1
 		w plugin deactivate performant-pdf-invoices $net --quiet
-		queries >/dev/null
-		off=$(lower)
+		queries >/dev/null || exit 1
+		off=$(lower) || exit 1
 		echo "front-end queries: active $on, inactive $off"
 		[ "$on" -le "$off" ]'
-	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
+	line="$(grep -m1 -E '^(front-end queries|wp profile failed):' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
 		report PASS Budget "+0 queries on a front-end load (${line#front-end queries: })" "$SECS"
+	elif [[ "$line" == "wp profile failed:"* ]]; then
+		report FAIL Budget "\"${line:0:120}\"" "$SECS"
 	else
 		report FAIL Budget "SPEC §8, front-end +0 queries: ${line}" "$SECS"
 	fi
