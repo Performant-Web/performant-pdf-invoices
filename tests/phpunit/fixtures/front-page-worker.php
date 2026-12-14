@@ -40,12 +40,17 @@ if ( '1' === $perfpdf_multisite ) {
 	$base = '/';
 }
 
-// Load the plugin as the tests' bootstrap does: on muplugins_loaded, before any other plugin code runs.
+// Load the plugin as the tests' bootstrap does: on muplugins_loaded, before any other plugin code runs, after
+// WooCommerce when the stack has it (the plugin boots only with WooCommerce).
 $wp_filter = array(
 	'muplugins_loaded' => array(
 		10 => array(
 			'perfpdf' => array(
 				'function'      => static function () {
+					$woocommerce = WP_PLUGIN_DIR . '/woocommerce/woocommerce.php';
+					if ( file_exists( $woocommerce ) ) {
+						require $woocommerce;
+					}
 					require dirname( __DIR__, 3 ) . '/performant-pdf-invoices.php';
 				},
 				'accepted_args' => 1,
