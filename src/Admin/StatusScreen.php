@@ -1,6 +1,6 @@
 <?php
 /**
- * WooCommerce → PDF Invoices → Status: every issued invoice, newest first (F5, P5).
+ * WooCommerce → PDF Invoices → Status: the checks, then every issued invoice, newest first (F5, P5).
  *
  * @package Performant\PdfInvoices
  */
@@ -27,6 +27,7 @@ final class StatusScreen {
 	 * @param int $page The page, from 1.
 	 */
 	public function render( int $page ): void {
+		( new StatusChecks() )->render();
 		$result = wc_get_orders( self::query( max( 1, $page ) ) );
 
 		if ( empty( $result->orders ) ) {

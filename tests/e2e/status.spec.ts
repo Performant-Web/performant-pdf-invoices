@@ -103,6 +103,29 @@ test.describe( 'Status tab', () => {
 		await page.context().close();
 	} );
 
+	test( 'the checks say all passed on a healthy site', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
+		await expect( page.getByRole( 'heading', { name: 'Checks' } ) ).toBeVisible();
+		await expect( page.getByText( 'All checks passed.' ) ).toBeVisible();
+		await expect( page.getByRole( 'table', { name: 'Checks' } ) ).toHaveCount( 0 );
+	} );
+
+	test( 'a missing numbering table shows as a failed check with its cause and fix', async ( { admin, page } ) => {
+		wp( 'eval', 'global $wpdb; $wpdb->query( "DROP TABLE IF EXISTS " . Performant\\PdfInvoices\\Sequence::table() );' );
+		try {
+			await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
+			const row = page.getByRole( 'table', { name: 'Checks' } ).getByRole( 'row', { name: /Invoice numbering table/ } );
+			await expect( row ).toContainText( 'Failed' );
+			await expect( row ).toContainText( 'The invoice numbering table is missing, so no invoice can be issued.' );
+			await expect( row ).toContainText( 'Fix: Deactivate and activate PDF Invoices to create it.' );
+			await expect( page.getByText( 'All checks passed.' ) ).toHaveCount( 0 );
+			await page.screenshot( { path: test.info().outputPath( 'status-checks-failed.png' ), fullPage: true } );
+			expect( await seriousViolations( page ) ).toEqual( [] );
+		} finally {
+			wp( 'eval', 'Performant\\PdfInvoices\\Sequence::install();' );
+		}
+	} );
+
 	test( 'a customer cannot open the tab', async ( { browser, baseURL } ) => {
 		// As settings.spec.ts: WooCommerce may send customers to My account before WordPress checks the page.
 		const page = await logInAs( browser, baseURL!, users.customer.username, password );

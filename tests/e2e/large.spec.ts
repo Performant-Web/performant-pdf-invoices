@@ -16,7 +16,9 @@ const ORDERS_BUDGET = 2;
 // Status tab page 1, all of the page's queries, on the dev stack with 21 invoices (a full page with pagination):
 // 115, of which StatusScreen::render() makes 14 with 21 invoices and 14 with 2,021 (measured for #52). The large
 // site may make at most 2 more: the list must not grow with the invoices. Raise it only with the reason.
-const STATUS_SMALL_QUERIES = 115;
+// +13 for the Checks section (#61): one wc_get_orders() for the newest 1,000 records, 13 queries with 21, 100 or
+// 220 invoices (measured with WP-CLI on the dev stack, HPOS on).
+const STATUS_SMALL_QUERIES = 128;
 const PLUGIN = 'performant-pdf-invoices';
 const MU = 'wp-content/mu-plugins/perfpdf-query-count.php';
 
