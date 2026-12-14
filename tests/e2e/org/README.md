@@ -12,7 +12,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `security.spec.ts` | every REST route and AJAX action refuses anonymous users, subscribers and missing nonces |
 | `textdomain.spec.ts` | no early text-domain loading notices; strings translatable |
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB over the same flows (`utils/org-flows.ts`), and `perfpdf_settings` is saved with autoload off |
-| `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 |
+| `frontend-zero.spec.ts` | SPEC §8 on the front end, plugin active vs inactive: home, shop, a product and the cart logged out, My Account → Orders and View order as an invoiced order's customer. The median query count of 5 runs is equal on every page; no response names our folder; no request includes a `vendor-prefixed/` file or a class outside the spec's `FRONT_END_CLASSES`. Times and peak memory are reported in the attached table, not enforced. `fixtures/perf-harness.php` logs each request as a must-use plugin, removed after the run; `fixtures/frontend-zero.php` makes and removes the customer, product and order (checkout: #35) |
 | `a11y.spec.ts` | axe-core: no serious or critical violations on our screens |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings |
 | `pain-p1-currency.spec.ts` | P1 (SPEC §3): an EUR store with `,` decimals prints `1.234,50` and `€`, never ` EUR`; a USD store prints `$` |
