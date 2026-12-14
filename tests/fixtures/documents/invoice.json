@@ -44,16 +44,16 @@
 		{
 			"name": "Filter grinder",
 			"sku": "GRD-01",
-			"meta": [ [ "Colour", "Black" ], [ "Burr", "Steel" ] ],
+			"meta": [ { "label": "Colour", "value": "Black" }, { "label": "Burr", "value": "Steel" } ],
 			"quantity": 1,
 			"price": { "amount": "89.00", "text": "89,00 €" },
 			"total": { "amount": "89.00", "text": "89,00 €" }
 		}
 	],
 	"totals": [
-		[ "cart_subtotal", "Subtotal:", "114,00 €" ],
-		[ "shipping", "Shipping:", "5,00 € via Flat rate" ],
-		[ "order_total", "Total:", "119,00 € (includes 20,66 € VAT)" ]
+		{ "key": "cart_subtotal", "label": "Subtotal:", "value": "114,00 €" },
+		{ "key": "shipping", "label": "Shipping:", "value": "5,00 € via Flat rate" },
+		{ "key": "order_total", "label": "Total:", "value": "119,00 € (includes 20,66 € VAT)" }
 	],
 	"locale": "en_GB",
 	"rtl": false

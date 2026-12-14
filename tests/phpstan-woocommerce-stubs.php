@@ -104,6 +104,9 @@ namespace {
 	}
 
 	class WC_Countries {
+		/** @return string */
+		public function get_base_country() {}
+
 		/**
 		 * @param array<string, string> $args Address parts.
 		 * @return string
@@ -144,6 +147,18 @@ namespace {
 	 * @return object{orders: WC_Order[], total: int, max_num_pages: int}
 	 */
 	function wc_get_orders( array $args ) {}
+
+	interface WC_Logger_Interface {
+		/**
+		 * @param string               $message Message.
+		 * @param array<string, mixed> $context Context, with 'source'.
+		 * @return void
+		 */
+		public function error( $message, $context = array() );
+	}
+
+	/** @return WC_Logger_Interface */
+	function wc_get_logger() {}
 }
 
 namespace Automattic\WooCommerce\Utilities {

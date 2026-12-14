@@ -103,7 +103,7 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 				<td>
 					<?php echo esc_html( $perfpdf_line['name'] ); ?>
 					<?php foreach ( $perfpdf_line['meta'] as $perfpdf_meta ) : ?>
-						<div class="item-meta"><?php echo esc_html( $perfpdf_meta[0] . ': ' . $perfpdf_meta[1] ); ?></div>
+						<div class="item-meta"><?php echo esc_html( $perfpdf_meta['label'] . ': ' . $perfpdf_meta['value'] ); ?></div>
 					<?php endforeach; ?>
 				</td>
 				<td><?php echo esc_html( $perfpdf_line['sku'] ); ?></td>
