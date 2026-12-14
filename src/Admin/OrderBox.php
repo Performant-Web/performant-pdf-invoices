@@ -1,0 +1,67 @@
+<?php
+/**
+ * The "PDF documents" box on the order screen (SPEC F1).
+ *
+ * @package Performant\PdfInvoices
+ */
+
+namespace Performant\PdfInvoices\Admin;
+
+use Performant\PdfInvoices\Documents;
+use Performant\PdfInvoices\Download;
+
+/**
+ * Shows the order's invoice and a link to download it, on the HPOS and the legacy order screens. Hooked from
+ * Plugin::boot() in admin requests only. It reads the order's meta, which the screen has loaded, and no PDF code.
+ */
+final class OrderBox {
+
+	public const ID = 'perfpdf_documents';
+
+	/**
+	 * Hook the box.
+	 */
+	public function register(): void {
+		add_action( 'add_meta_boxes', array( $this, 'add' ) );
+	}
+
+	/**
+	 * Add the box to both order screens.
+	 */
+	public function add(): void {
+		$screens = array( 'shop_order' );
+		if ( function_exists( 'wc_get_page_screen_id' ) ) {
+			$screens[] = wc_get_page_screen_id( 'shop-order' );
+		}
+		foreach ( array_unique( $screens ) as $screen ) {
+			add_meta_box( self::ID, __( 'PDF documents', 'performant-pdf-invoices' ), array( $this, 'render' ), $screen, 'side' );
+		}
+	}
+
+	/**
+	 * The box's content.
+	 *
+	 * @param mixed $post_or_order The order (HPOS) or its post (legacy).
+	 */
+	public function render( $post_or_order ): void {
+		$order = $post_or_order instanceof \WP_Post ? wc_get_order( $post_or_order->ID ) : $post_or_order;
+		if ( ! $order instanceof \WC_Order ) {
+			return;
+		}
+		$record = Documents::get( $order );
+		if ( null === $record ) {
+			echo '<p>' . esc_html__( 'No invoice yet.', 'performant-pdf-invoices' ) . '</p>';
+			return;
+		}
+
+		$date = wp_date( (string) get_option( 'date_format' ), (int) strtotime( (string) $record['date'] ) );
+		/* translators: 1: the invoice number, as printed; 2: the issue date. */
+		$label = sprintf( __( 'Invoice %1$s, %2$s', 'performant-pdf-invoices' ), (string) $record['formatted'], (string) $date );
+		printf(
+			'<p>%1$s</p><p><a href="%2$s" target="_blank" rel="noopener">%3$s</a></p>',
+			esc_html( $label ),
+			esc_url( Download::url( $order, 'invoice' ) ),
+			esc_html__( 'Download invoice (PDF)', 'performant-pdf-invoices' )
+		);
+	}
+}

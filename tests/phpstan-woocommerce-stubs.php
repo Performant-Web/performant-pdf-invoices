@@ -97,6 +97,8 @@ namespace {
 		public function update_meta_data( string $key, $value, int $meta_id = 0 ) {}
 		/** @return int */
 		public function save() {}
+		/** @return int */
+		public function get_customer_id( string $context = 'view' ) {}
 		/** @return string */
 		public function get_edit_order_url() {}
 		/** @return int */
@@ -147,6 +149,15 @@ namespace {
 	 * @return object{orders: WC_Order[], total: int, max_num_pages: int}
 	 */
 	function wc_get_orders( array $args ) {}
+
+	/**
+	 * @param mixed $order Order ID, post or object.
+	 * @return WC_Order|false
+	 */
+	function wc_get_order( $order = false ) {}
+
+	/** @return string */
+	function wc_get_page_screen_id( string $for ) {}
 
 	interface WC_Logger_Interface {
 		/**
