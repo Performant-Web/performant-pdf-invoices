@@ -28,3 +28,15 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 3
+
+  # The dev image's base digests (docker/dev/Dockerfile, #19). The PR rebuilds
+  # the layered image in CI; after it merges, dev-image.yml pushes the image
+  # and opens the pins.env PR.
+  - package-ecosystem: docker
+    directory: /docker/dev
+    schedule:
+      interval: weekly
+    groups:
+      dev-image-base:
+        patterns: ["*"]
+    open-pull-requests-limit: 1

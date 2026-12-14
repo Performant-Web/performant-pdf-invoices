@@ -6,10 +6,10 @@
 #   .github/scripts/dev-image.sh [SETUP] [DB_IMAGE]
 #
 # SETUP (default most-common) is pulled at its pin in docker/dev/pins.env.
-# This repo has no Dockerfile: it runs Cron Manager's image, so the image is
-# always pulled. Only a repo that carries docker/dev/Dockerfile builds it
-# when a pull request changes docker/dev/ (other than pins.env: a pin bump
-# tests the pinned image), tagged pr-build, with DEV_IMAGE_TAG=pr-build
+# docker/dev/Dockerfile layers poppler-utils on the shared base (#19). A pull
+# request that changes docker/dev/ (other than pins.env: a pin bump tests the
+# pinned image) builds the SETUP stage instead, tagged pr-build, with
+# DEV_IMAGE_TAG=pr-build
 # written to $GITHUB_ENV so bin/dev runs that build. DB_IMAGE defaults to
 # .dev.env's.
 set -euo pipefail
@@ -20,7 +20,7 @@ image=ghcr.io/performant-web/cm-dev
 
 git fetch --quiet --depth=1 origin main
 if [ -f docker/dev/Dockerfile ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && ! git diff --quiet FETCH_HEAD HEAD -- docker/dev ':(exclude)docker/dev/pins.env'; then
-	docker build --quiet -f docker/dev/Dockerfile -t "$image:pr-build" .
+	docker build --quiet -f docker/dev/Dockerfile --target "$setup" -t "$image:pr-build" .
 	echo "DEV_IMAGE_TAG=pr-build" >>"${GITHUB_ENV:-/dev/null}"
 	echo "Built the image from this pull request ($image:pr-build)"
 else
