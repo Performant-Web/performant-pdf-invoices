@@ -7,10 +7,11 @@
 
 namespace Performant\PdfInvoices\Admin;
 
+use Performant\PdfInvoices\Diagnostics;
 use Performant\PdfInvoices\Settings;
 
 /**
- * Builds the screen with the Settings API, with a Status tab (StatusScreen) beside it. Hooked from
+ * Builds the screen with the Settings API, with Status (StatusScreen) and Support (SupportScreen) tabs beside it. Hooked from
  * Plugin::boot() in admin requests only.
  */
 final class SettingsScreen {
@@ -77,12 +78,19 @@ final class SettingsScreen {
 	}
 
 	/**
-	 * The media library and our logo picker, on this screen only.
+	 * The media library and our logo picker on the Settings tab; the copy button's script on Support.
 	 *
 	 * @param string $hook_suffix The current screen's hook suffix.
 	 */
 	public function enqueue( $hook_suffix ): void {
-		if ( '' === $this->hook_suffix || $hook_suffix !== $this->hook_suffix || StatusScreen::TAB === self::current_tab() ) {
+		if ( '' === $this->hook_suffix || $hook_suffix !== $this->hook_suffix ) {
+			return;
+		}
+		$tab = self::current_tab();
+		if ( SupportScreen::TAB === $tab ) {
+			SupportScreen::enqueue();
+		}
+		if ( '' !== $tab ) {
 			return;
 		}
 		wp_enqueue_media();
@@ -111,6 +119,12 @@ final class SettingsScreen {
 			echo '</div>';
 			return;
 		}
+		if ( SupportScreen::TAB === $tab ) {
+			// Built here only, when the tab is open.
+			( new SupportScreen() )->render( Diagnostics::text() );
+			echo '</div>';
+			return;
+		}
 		// WordPress prints "Settings saved." itself only under Settings; this screen is under WooCommerce.
 		settings_errors();
 		echo '<form method="post" action="options.php">';
@@ -134,23 +148,24 @@ final class SettingsScreen {
 	}
 
 	/**
-	 * The open tab: '' for Settings, or StatusScreen::TAB.
+	 * The open tab: '' for Settings, StatusScreen::TAB or SupportScreen::TAB.
 	 */
 	public static function current_tab(): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which tab to show; changes nothing.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-		return StatusScreen::TAB === $tab ? $tab : '';
+		return in_array( $tab, array( StatusScreen::TAB, SupportScreen::TAB ), true ) ? $tab : '';
 	}
 
 	/**
-	 * WordPress's tab bar: Settings and Status.
+	 * WordPress's tab bar: Settings, Status and Support.
 	 *
 	 * @param string $current The open tab.
 	 */
 	private function print_tabs( string $current ): void {
 		$tabs = array(
-			''                => __( 'Settings', 'performant-pdf-invoices' ),
-			StatusScreen::TAB => __( 'Status', 'performant-pdf-invoices' ),
+			''                 => __( 'Settings', 'performant-pdf-invoices' ),
+			StatusScreen::TAB  => __( 'Status', 'performant-pdf-invoices' ),
+			SupportScreen::TAB => __( 'Support', 'performant-pdf-invoices' ),
 		);
 		printf( '<nav class="nav-tab-wrapper wp-clearfix" aria-label="%s">', esc_attr__( 'PDF Invoices screens', 'performant-pdf-invoices' ) );
 		foreach ( $tabs as $tab => $label ) {
