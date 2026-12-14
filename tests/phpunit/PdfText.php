@@ -1,6 +1,7 @@
 <?php
 /**
- * Reads a PDF back with poppler's pdftotext and pdffonts, for the reading-order and font tests (SPEC §9, decisions 3a and 3b).
+ * Reads a PDF back with poppler (pdftotext, pdffonts, pdfimages, pdfinfo), for the reading-order, font and print-quality
+ * tests (SPEC §9, decisions 3a and 3b).
  *
  * @package Performant\PdfInvoices
  */
@@ -8,7 +9,7 @@
 namespace Performant\PdfInvoices\Tests;
 
 /**
- * A thin wrapper around the two command-line tools in the dev image. Every method returns null when the tool is not
+ * A thin wrapper around the command-line tools in the dev image. Every method returns null when the tool is not
  * installed, so a test can skip instead of fail on an image that does not have it yet.
  */
 final class PdfText {
@@ -48,6 +49,96 @@ final class PdfText {
 			}
 		}
 		return $fonts;
+	}
+
+	/**
+	 * Each page's size and every text line's box on it, from `pdftotext -bbox-layout`. Coordinates are in points,
+	 * from the page's top-left corner.
+	 *
+	 * @param string $pdf The PDF's bytes.
+	 * @return array<int, array{width: float, height: float, lines: array<int, array{text: string, x_min: float, y_min: float, x_max: float, y_max: float}>}>|null
+	 *         One entry per page, or null without pdftotext.
+	 */
+	public static function bbox( string $pdf ): ?array {
+		$lines = self::run( 'pdftotext -bbox-layout -enc UTF-8', $pdf, ' -' );
+		if ( null === $lines ) {
+			return null;
+		}
+		$pages = array();
+		$parts = preg_split( '/<page\s/', implode( "\n", $lines ) );
+		foreach ( array_slice( (array) $parts, 1 ) as $page ) {
+			preg_match( '/^width="([\d.]+)"\s+height="([\d.]+)"/', $page, $size );
+			preg_match_all( '#<line xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">(.*?)</line>#s', $page, $found, PREG_SET_ORDER );
+			$boxes = array();
+			foreach ( $found as $m ) {
+				$boxes[] = array(
+					'text'  => trim( html_entity_decode( wp_strip_all_tags( str_replace( '</word>', ' </word>', $m[5] ) ), ENT_QUOTES | ENT_XML1, 'UTF-8' ) ),
+					'x_min' => (float) $m[1],
+					'y_min' => (float) $m[2],
+					'x_max' => (float) $m[3],
+					'y_max' => (float) $m[4],
+				);
+			}
+			$pages[] = array(
+				'width'  => (float) ( $size[1] ?? 0 ),
+				'height' => (float) ( $size[2] ?? 0 ),
+				'lines'  => $boxes,
+			);
+		}
+		return $pages;
+	}
+
+	/**
+	 * The images the document draws, one row of `pdfimages -list` each.
+	 *
+	 * @param string $pdf The PDF's bytes.
+	 * @return array<int, array{page: int, type: string, width: int, height: int}>|null The images, or null without pdfimages.
+	 */
+	public static function images( string $pdf ): ?array {
+		$lines = self::run( 'pdfimages -list', $pdf );
+		if ( null === $lines ) {
+			return null;
+		}
+		$images = array();
+		// Two header lines, then: page, num, type (image, mask, smask, stencil), width, height, ...
+		foreach ( array_slice( $lines, 2 ) as $line ) {
+			if ( preg_match( '/^\s*(\d+)\s+\d+\s+(\w+)\s+(\d+)\s+(\d+)\s/', $line, $m ) ) {
+				$images[] = array(
+					'page'   => (int) $m[1],
+					'type'   => $m[2],
+					'width'  => (int) $m[3],
+					'height' => (int) $m[4],
+				);
+			}
+		}
+		return $images;
+	}
+
+	/**
+	 * Each page's size and rotation, from `pdfinfo` over every page.
+	 *
+	 * @param string $pdf The PDF's bytes.
+	 * @return array<int, array{width: float, height: float, rotation: int}>|null One entry per page, or null without pdfinfo.
+	 */
+	public static function pages( string $pdf ): ?array {
+		// -l past the last page is clamped to it, so this covers every page.
+		$lines = self::run( 'pdfinfo -f 1 -l 100000', $pdf );
+		if ( null === $lines ) {
+			return null;
+		}
+		$pages = array();
+		foreach ( $lines as $line ) {
+			if ( preg_match( '/^Page\s+(\d+)\s+size:\s+([\d.]+) x ([\d.]+) pts/', $line, $m ) ) {
+				$pages[ (int) $m[1] ] = array(
+					'width'    => (float) $m[2],
+					'height'   => (float) $m[3],
+					'rotation' => 0,
+				);
+			} elseif ( preg_match( '/^Page\s+(\d+)\s+rot:\s+(\d+)/', $line, $m ) && isset( $pages[ (int) $m[1] ] ) ) {
+				$pages[ (int) $m[1] ]['rotation'] = (int) $m[2];
+			}
+		}
+		return array_values( $pages );
 	}
 
 	/**
