@@ -190,6 +190,26 @@ namespace {
 
 	/** @return WC_Logger_Interface */
 	function wc_get_logger() {}
+
+	/**
+	 * Action Scheduler, bundled with WooCommerce.
+	 *
+	 * @param array<int, mixed> $args Arguments.
+	 * @return int
+	 */
+	function as_enqueue_async_action( string $hook, array $args = array(), string $group = '', bool $unique = false, int $priority = 10 ) {}
+
+	/**
+	 * @param array<int, mixed> $args Arguments.
+	 * @return int
+	 */
+	function as_schedule_single_action( int $timestamp, string $hook, array $args = array(), string $group = '', bool $unique = false, int $priority = 10 ) {}
+
+	/**
+	 * @param array<int, mixed>|null $args Arguments.
+	 * @return int|bool
+	 */
+	function as_next_scheduled_action( string $hook, ?array $args = null, string $group = '' ) {}
 }
 
 namespace Automattic\WooCommerce\Utilities {
