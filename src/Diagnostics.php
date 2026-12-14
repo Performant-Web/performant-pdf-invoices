@@ -8,11 +8,11 @@
 namespace Performant\PdfInvoices;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
-use Performant\PdfInvoices\Admin\StatusScreen;
 use Performant\PdfInvoices\Diagnostics\DiagnosticsBlock;
 
 /**
- * The shared block plus this plugin's sections: Settings, Documents, PDF engine, Template overrides and Problems.
+ * The shared block plus this plugin's sections: Settings, Documents, PDF engine, Template overrides and Problems
+ * (the causes of the checks that did not pass, from Checks, so the block and the Status tab say the same).
  *
  * Built only when called; no hooks. It prints counts and states, never a shop detail, customer, order number or
  * path, and every value passes DiagnosticsBlock's sanitising. It reads the Dompdf version from a file and loads
@@ -25,19 +25,7 @@ final class Diagnostics {
 	 */
 	public const FAILURE_META = '_perfpdf_failure';
 
-	/**
-	 * How many of the newest invoice records are checked against their hash: the Status tab's page.
-	 */
-	private const CHECKED = 20;
-
 	private const UNAVAILABLE = 'unavailable';
-
-	/**
-	 * Problems found while building the sections, one line each.
-	 *
-	 * @var string[]
-	 */
-	private array $problems = array();
 
 	/**
 	 * The whole block.
@@ -65,9 +53,19 @@ final class Diagnostics {
 			}
 			$block->add_section( $title, $lines );
 		}
-		$block->add_section( __( 'Problems', 'performant-pdf-invoices' ), $this->problems ? $this->problems : array( __( 'None', 'performant-pdf-invoices' ) ) );
+		$block->add_section( __( 'Problems', 'performant-pdf-invoices' ), $this->problems() );
 
 		return $block->text();
+	}
+
+	/**
+	 * The cause of each check that did not pass, or `None`.
+	 *
+	 * @return string[]
+	 */
+	private function problems(): array {
+		$causes = array_column( Checks::problems(), 'cause' );
+		return $causes ? $causes : array( __( 'None', 'performant-pdf-invoices' ) );
 	}
 
 	/**
@@ -100,7 +98,6 @@ final class Diagnostics {
 	 * @return array<string, string|int>
 	 */
 	private function documents(): array {
-		$lines = array( __( 'Sequence table', 'performant-pdf-invoices' ) => 'missing' );
 		try {
 			$sequences = Sequence::all();
 			$lines     = array( __( 'Sequence table', 'performant-pdf-invoices' ) => 'present' );
@@ -112,8 +109,8 @@ final class Diagnostics {
 				$lines[ __( 'Sequences', 'performant-pdf-invoices' ) ] = 'none yet';
 			}
 		} catch ( SequenceUnavailable $e ) {
-			/* translators: %s: the database table's name. */
-			$this->problems[] = sprintf( __( 'Sequence table %s is missing: no invoice can be numbered, so none is issued.', 'performant-pdf-invoices' ), Sequence::table() );
+			// Checks puts the cause under Problems.
+			$lines = array( __( 'Sequence table', 'performant-pdf-invoices' ) => 'missing' );
 		}
 
 		$lines[ __( 'Documents folder', 'performant-pdf-invoices' ) ]         = $this->folder();
@@ -128,44 +125,19 @@ final class Diagnostics {
 	private function folder(): string {
 		$dir = Storage::base_dir();
 		if ( ! is_dir( $dir ) ) {
-			if ( 'files' === Settings::get()['storage'] && ! wp_is_writable( dirname( $dir ) ) ) {
-				$this->problems[] = __( 'The documents folder is missing and the uploads folder is not writable: PDFs are printed each time instead of kept.', 'performant-pdf-invoices' );
-			}
 			return 'missing';
 		}
-		if ( wp_is_writable( $dir ) ) {
-			return 'present, writable';
-		}
-		if ( 'files' === Settings::get()['storage'] ) {
-			$this->problems[] = __( 'The documents folder is not writable: PDFs are printed each time instead of kept.', 'performant-pdf-invoices' );
-		}
-		return 'present';
+		return wp_is_writable( $dir ) ? 'present, writable' : 'present';
 	}
 
 	/**
-	 * How many orders have an invoice record; the newest are checked against their hash on the way.
+	 * How many orders have an invoice record.
 	 *
 	 * @return int|string
 	 */
 	private function invoices() {
-		$result = $this->orders( Documents::META, self::CHECKED );
-		if ( null === $result ) {
-			return self::UNAVAILABLE;
-		}
-		$changed = 0;
-		foreach ( $result->orders as $order ) {
-			$record   = Documents::get( $order );
-			$changed += ( null !== $record && ! StatusScreen::intact( $record ) ) ? 1 : 0;
-		}
-		if ( $changed > 0 ) {
-			$this->problems[] = sprintf(
-				/* translators: 1: how many records, 2: how many were checked. */
-				__( '%1$d of the newest %2$d invoice records changed outside the plugin: their PDFs are refused.', 'performant-pdf-invoices' ),
-				$changed,
-				count( $result->orders )
-			);
-		}
-		return (int) $result->total;
+		$result = $this->orders( Documents::META, 1 );
+		return null === $result ? self::UNAVAILABLE : (int) $result->total;
 	}
 
 	/**
@@ -175,14 +147,7 @@ final class Diagnostics {
 	 */
 	private function failures() {
 		$result = $this->orders( self::FAILURE_META, 1 );
-		if ( null === $result ) {
-			return self::UNAVAILABLE;
-		}
-		if ( $result->total > 0 ) {
-			/* translators: %d: how many orders. */
-			$this->problems[] = sprintf( _n( '%d order has a failed PDF.', '%d orders have a failed PDF.', (int) $result->total, 'performant-pdf-invoices' ), (int) $result->total );
-		}
-		return (int) $result->total;
+		return null === $result ? self::UNAVAILABLE : (int) $result->total;
 	}
 
 	/**

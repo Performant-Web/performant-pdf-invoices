@@ -7,6 +7,7 @@
 
 namespace Performant\PdfInvoices\Tests;
 
+use Performant\PdfInvoices\Checks;
 use Performant\PdfInvoices\Diagnostics;
 use Performant\PdfInvoices\Documents;
 use Performant\PdfInvoices\Sequence;
@@ -116,7 +117,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringEndsWith( "-- Problems --\nNone\n\n=== End of diagnostics ===\n", $text );
 	}
 
-	public function test_a_changed_record_and_a_failed_pdf_are_counted_as_problems() {
+	public function test_problems_are_exactly_the_causes_of_the_checks_that_did_not_pass() {
 		$this->requires_woocommerce();
 		$order  = $this->order( 'anna@example.com' );
 		$record = Documents::issue( $order );
@@ -128,9 +129,11 @@ class DiagnosticsTest extends WP_UnitTestCase {
 
 		$text = Diagnostics::text();
 
+		$causes = array_column( Checks::problems(), 'cause' );
+		$this->assertSame( array( '1 invoice record was changed outside the plugin, so no PDF is made from it.' ), $causes );
 		$this->assertStringContainsString( 'Orders with a failed PDF: 1', $text );
-		$this->assertStringContainsString( "-- Problems --\n1 of the newest 1 invoice records changed outside the plugin", $text );
-		$this->assertStringContainsString( "\n1 order has a failed PDF.\n", $text );
+		// Failed PDFs get their own check with Retry (#38); until then the count above is all the block says.
+		$this->assertStringEndsWith( "-- Problems --\n" . implode( "\n", $causes ) . "\n\n=== End of diagnostics ===\n", $text );
 		$this->assertStringNotContainsString( 'Someone Else', $text );
 	}
 
@@ -148,7 +151,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		}
 
 		$this->assertStringContainsString( "-- Documents --\nSequence table: missing\n", $text );
-		$this->assertMatchesRegularExpression( '/-- Problems --\nSequence table \S+perfpdf_sequences is missing/', $text );
+		$this->assertStringContainsString( "-- Problems --\nThe invoice numbering table is missing, so no invoice can be issued.\n", $text );
 	}
 
 	public function test_a_theme_override_is_named_with_its_version() {
