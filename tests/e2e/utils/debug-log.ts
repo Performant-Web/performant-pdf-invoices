@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 // PERFPDF_WP_ROOT to the WordPress folder).
 const PLUGIN_PATH = 'plugins/performant-pdf-invoices/';
 
-function testsCli( script: string ): string {
+export function testsCli( script: string ): string {
 	const options = { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } as const;
 	const root = process.env.PERFPDF_WP_ROOT;
 	if ( root ) {
