@@ -29,6 +29,13 @@ class ChecksTest extends WP_UnitTestCase {
 	 */
 	private array $order_ids = array();
 
+	/**
+	 * The theme active before a test switched it.
+	 *
+	 * @var string
+	 */
+	private string $original_theme = '';
+
 	public static function set_up_before_class() {
 		parent::set_up_before_class();
 		Sequence::install();
@@ -42,11 +49,16 @@ class ChecksTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		$this->original_theme = get_stylesheet();
 		$this->protect_folder();
 	}
 
 	public function tear_down() {
 		global $wpdb;
+		// Before the COMMIT below, like the settings: a test's switch_theme() is committed with its orders.
+		if ( get_stylesheet() !== $this->original_theme ) {
+			switch_theme( $this->original_theme );
+		}
 		// Before the COMMIT below, which would otherwise keep a test's settings for the tests after it.
 		delete_option( Settings::OPTION );
 		if ( class_exists( 'WooCommerce' ) ) {
@@ -67,7 +79,7 @@ class ChecksTest extends WP_UnitTestCase {
 	public function test_on_a_healthy_site_every_check_passes_in_order() {
 		$results = Checks::run();
 
-		$this->assertSame( array( 'sequence_table', 'documents_folder', 'folder_protected', 'php_extensions', 'records_intact' ), array_column( $results, 'id' ) );
+		$this->assertSame( array( 'sequence_table', 'documents_folder', 'folder_protected', 'php_extensions', 'records_intact', 'template_invoice', 'template_packing_slip' ), array_column( $results, 'id' ) );
 		foreach ( $results as $result ) {
 			$this->assertSame( Checks::PASS, $result['status'], $result['id'] . ': ' . $result['cause'] );
 			$this->assertSame( '', $result['cause'] );
@@ -100,7 +112,7 @@ class ChecksTest extends WP_UnitTestCase {
 
 		$ids = array_column( Checks::run(), 'id' );
 
-		$this->assertSame( array( 'sequence_table', 'php_extensions', 'records_intact' ), $ids );
+		$this->assertSame( array( 'sequence_table', 'php_extensions', 'records_intact', 'template_invoice', 'template_packing_slip' ), $ids );
 	}
 
 	public function test_a_lost_htaccess_is_a_warning() {
@@ -148,6 +160,53 @@ class ChecksTest extends WP_UnitTestCase {
 		$this->assertSame( Checks::PASS, Checks::php_extensions( $without() )['status'] );
 	}
 
+	public function test_without_an_override_the_plugin_templates_pass() {
+		$this->assertSame( Checks::PASS, $this->check( 'template_invoice' )['status'] );
+		$this->assertSame( 'Invoice template: plugin, version 1', $this->check( 'template_invoice' )['label'] );
+		$this->assertSame( Checks::PASS, $this->check( 'template_packing_slip' )['status'] );
+		$this->assertSame( 'Packing slip template: plugin, version 1', $this->check( 'template_packing_slip' )['label'] );
+	}
+
+	public function test_a_theme_override_passes_with_the_current_version_and_warns_without_one() {
+		register_theme_directory( dirname( __DIR__ ) . '/fixtures/themes' );
+		search_theme_directories( true );
+		switch_theme( 'perfpdf-test-theme' );
+
+		$invoice = $this->check( 'template_invoice' );
+		$this->assertSame( Checks::PASS, $invoice['status'] );
+		$this->assertSame( 'Invoice template: theme, woocommerce/pdf/invoice.php, version 1', $invoice['label'] );
+
+		$slip = $this->check( 'template_packing_slip' );
+		$this->assertSame( Checks::WARN, $slip['status'] );
+		$this->assertSame( 'Packing slip template: theme, woocommerce/pdf/packing-slip.php, no version', $slip['label'] );
+		$this->assertSame( 'Your theme’s woocommerce/pdf/packing-slip.php declares no @version, so the plugin can’t tell which variables it was written for.', $slip['cause'] );
+		$this->assertSame( 'Add @version 1 to its header after checking it against the plugin’s templates/packing-slip.php.', $slip['fix'] );
+		$this->assertStringNotContainsString( WP_CONTENT_DIR, $slip['label'] . $slip['cause'] . $slip['fix'] );
+	}
+
+	public function test_an_override_for_an_older_version_warns_and_a_newer_one_passes() {
+		$file = get_temp_dir() . 'perfpdf-old-invoice.php';
+		file_put_contents( $file, "<?php\n/**\n * An old override.\n *\n * @version 0\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$filter = static fn( string $path, string $type ): string => 'invoice' === $type ? $file : $path;
+		add_filter( 'perfpdf_template_path', $filter, 10, 2 );
+
+		try {
+			$old = $this->check( 'template_invoice' );
+			file_put_contents( $file, "<?php\n/**\n * A newer override.\n *\n * @version 2\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$newer = $this->check( 'template_invoice' );
+		} finally {
+			remove_filter( 'perfpdf_template_path', $filter, 10 );
+			wp_delete_file( $file );
+		}
+
+		$this->assertSame( Checks::WARN, $old['status'] );
+		// Template::version() reads @version 0 as none: no plugin template ever declared it.
+		$this->assertSame( 'Your theme’s perfpdf-old-invoice.php declares no @version, so the plugin can’t tell which variables it was written for.', $old['cause'] );
+		$this->assertSame( 'Add @version 1 to its header after checking it against the plugin’s templates/invoice.php.', $old['fix'] );
+		$this->assertSame( Checks::PASS, $newer['status'] );
+		$this->assertSame( Checks::PASS, $this->check( 'template_packing_slip' )['status'] );
+	}
+
 	public function test_warnings_and_failures_always_have_a_cause_and_a_fix() {
 		wp_delete_file( Storage::base_dir() . '/index.php' );
 		$problems   = Checks::problems();
@@ -169,7 +228,7 @@ class ChecksTest extends WP_UnitTestCase {
 
 		$this->assertStringNotContainsString( 'All checks passed.', $html );
 		$this->assertStringContainsString( '<table class="widefat striped perfpdf-checks">', $html );
-		$this->assertSame( 5, substr_count( $html, '<th scope="row">' ) );
+		$this->assertSame( 7, substr_count( $html, '<th scope="row">' ) );
 		$this->assertStringContainsString( '<span class="dashicons dashicons-warning" aria-hidden="true"></span> Warning', $html );
 		$this->assertStringContainsString( '<p>Fix: Download any invoice once to have them written again.</p>', $html );
 	}

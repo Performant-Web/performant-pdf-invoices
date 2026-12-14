@@ -161,7 +161,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 
 		$text = Diagnostics::text();
 
-		$this->assertStringContainsString( "invoice: theme, woocommerce/pdf/invoice.php, version 1\npacking-slip: plugin, version 1", $text );
+		$this->assertStringContainsString( "invoice: theme, woocommerce/pdf/invoice.php, version 1\npacking-slip: theme, woocommerce/pdf/packing-slip.php, version 0", $text );
 	}
 
 	public function test_building_the_block_loads_no_pdf_code() {
