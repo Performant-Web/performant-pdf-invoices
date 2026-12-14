@@ -118,6 +118,28 @@ final class Sequence {
 	}
 
 	/**
+	 * Every sequence's name, with Sequence::peek() for each (`name => last number taken`), in name order; one query.
+	 * For Copy diagnostics.
+	 *
+	 * @return array<string, int>
+	 * @throws SequenceUnavailable When the table is missing.
+	 */
+	public static function all(): array {
+		global $wpdb;
+		$table = self::table();
+
+		$suppress = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- live counters, never cached; the table name is ours.
+		$rows = $wpdb->get_results( "SELECT name, n FROM {$table} ORDER BY name", ARRAY_A );
+		$wpdb->suppress_errors( $suppress );
+
+		if ( '' !== $wpdb->last_error ) {
+			throw new SequenceUnavailable( $wpdb->last_error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- not output.
+		}
+		return array_map( 'intval', array_column( (array) $rows, 'n', 'name' ) );
+	}
+
+	/**
 	 * Set the last number taken to $n, only when $n is greater than it now: a sequence never goes down,
 	 * so no number is reused. Used for a starting number.
 	 *
