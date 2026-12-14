@@ -16,7 +16,7 @@ Read first: `SPEC.md` (what to build), `ROADMAP.md` (what's next), and the facto
 
 ## How to run things
 
-The dev stack is Docker only, on the shared dev image (factory#292): no wp-env, Composer or npm install needed.
+The dev stack is Docker only, on the shared dev image (factory#292): no wp-env, Composer or npm install needed. This repo layers `poppler-utils` (for the PDF tests) on it in `docker/dev/Dockerfile`, and adds nothing else there.
 
 ```bash
 bin/dev up                 # WordPress on http://localhost:8888 with this plugin active (settings: .dev.env)
