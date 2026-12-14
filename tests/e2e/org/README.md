@@ -15,6 +15,11 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 |
 | `a11y.spec.ts` | axe-core: no serious or critical violations on our screens |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings |
+| `pain-p1-currency.spec.ts` | P1 (SPEC §3): an EUR store with `,` decimals prints `1.234,50` and `€`, never ` EUR`; a USD store prints `$` |
+| `pain-p2-overrides.spec.ts` | P2: the fixture theme's `woocommerce/pdf/invoice.php` is used, the plugin's template otherwise (both `@version 1`); a 200-line order prints first to last line within SPEC §8's 3 s |
+| `pain-p3-scripts.spec.ts` | P3: "Zoë Müller", Greek "Αθήνα" and Cyrillic "Москва" come back out of the PDF unchanged (RTL and CJK: `tests/e2e/rtl.spec.ts`) |
+
+The pain specs follow the store's own path: an order set up through WP-CLI, then "Download invoice (PDF)" on the order screen, read back with `pdftotext` (`tests/e2e/utils/pdf-text.ts`). They fail, never skip, without `pdftotext`.
 
 The specs land here as the screens and flows they test are built (ROADMAP *Now*). This folder is copied from the pilot into the shared template in factory PLAN Phase 6; until then, edit it here.
 
