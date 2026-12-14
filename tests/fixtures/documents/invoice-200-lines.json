@@ -252,16 +252,16 @@
 		{"name": "Product 200", "sku": "SKU-200", "meta": [], "quantity": 1, "price": {"amount": "201.00", "text": "201,00 €"}, "total": {"amount": "201.00", "text": "201,00 €"}}
 	],
 	"totals": [
-		[
-			"cart_subtotal",
-			"Subtotal:",
-			"20300,00 €"
-		],
-		[
-			"order_total",
-			"Total:",
-			"20300,00 €"
-		]
+		{
+			"key": "cart_subtotal",
+			"label": "Subtotal:",
+			"value": "20300,00 €"
+		},
+		{
+			"key": "order_total",
+			"label": "Total:",
+			"value": "20300,00 €"
+		}
 	],
 	"locale": "en_GB",
 	"rtl": false

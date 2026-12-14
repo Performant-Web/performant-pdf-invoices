@@ -112,7 +112,7 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 				<td>
 					<?php echo esc_html( $perfpdf_line['name'] ); ?>
 					<?php foreach ( $perfpdf_line['meta'] as $perfpdf_meta ) : ?>
-						<div class="item-meta"><?php echo esc_html( $perfpdf_meta[0] . ': ' . $perfpdf_meta[1] ); ?></div>
+						<div class="item-meta"><?php echo esc_html( $perfpdf_meta['label'] . ': ' . $perfpdf_meta['value'] ); ?></div>
 					<?php endforeach; ?>
 				</td>
 				<td class="num"><?php echo esc_html( (string) $perfpdf_line['quantity'] ); ?></td>
@@ -125,9 +125,9 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 
 <table class="totals">
 	<?php foreach ( $doc['totals'] as $perfpdf_total ) : ?>
-		<tr class="<?php echo esc_attr( $perfpdf_total[0] ); ?>">
-			<th scope="row"><?php echo esc_html( rtrim( $perfpdf_total[1], ': ' ) ); ?></th>
-			<td><?php echo esc_html( $perfpdf_total[2] ); ?></td>
+		<tr class="<?php echo esc_attr( $perfpdf_total['key'] ); ?>">
+			<th scope="row"><?php echo esc_html( rtrim( $perfpdf_total['label'], ': ' ) ); ?></th>
+			<td><?php echo esc_html( $perfpdf_total['value'] ); ?></td>
 		</tr>
 	<?php endforeach; ?>
 </table>

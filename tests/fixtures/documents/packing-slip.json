@@ -60,14 +60,14 @@
 			"name": "Filter grinder",
 			"sku": "GRD-01",
 			"meta": [
-				[
-					"Colour",
-					"Black"
-				],
-				[
-					"Burr",
-					"Steel"
-				]
+				{
+					"label": "Colour",
+					"value": "Black"
+				},
+				{
+					"label": "Burr",
+					"value": "Steel"
+				}
 			],
 			"quantity": 1
 		}

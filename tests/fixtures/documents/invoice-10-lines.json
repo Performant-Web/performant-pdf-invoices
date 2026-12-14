@@ -62,16 +62,16 @@
 		{"name": "Product 010", "sku": "SKU-010", "meta": [], "quantity": 1, "price": {"amount": "11.00", "text": "11,00 €"}, "total": {"amount": "11.00", "text": "11,00 €"}}
 	],
 	"totals": [
-		[
-			"cart_subtotal",
-			"Subtotal:",
-			"65,00 €"
-		],
-		[
-			"order_total",
-			"Total:",
-			"65,00 €"
-		]
+		{
+			"key": "cart_subtotal",
+			"label": "Subtotal:",
+			"value": "65,00 €"
+		},
+		{
+			"key": "order_total",
+			"label": "Total:",
+			"value": "65,00 €"
+		}
 	],
 	"locale": "en_GB",
 	"rtl": false
