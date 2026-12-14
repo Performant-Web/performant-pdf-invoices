@@ -14,13 +14,15 @@ namespace Performant\PdfInvoices\Tests;
 final class PdfText {
 
 	/**
-	 * The document's text, in the order a reader (or a program) meets it.
+	 * The document's text, in the order a reader (or a program) meets it: the content stream's order (`-raw`), which
+	 * is what screen readers and text extraction follow. Plain pdftotext guesses columns from the layout and
+	 * interleaves side-by-side blocks, so it is not the reading order decision 3a means (decided on #20).
 	 *
 	 * @param string $pdf The PDF's bytes.
 	 * @return string|null The text, or null without pdftotext.
 	 */
 	public static function extract( string $pdf ): ?string {
-		$lines = self::run( 'pdftotext -enc UTF-8', $pdf, ' -' );
+		$lines = self::run( 'pdftotext -raw -enc UTF-8', $pdf, ' -' );
 		return null === $lines ? null : implode( "\n", $lines );
 	}
 

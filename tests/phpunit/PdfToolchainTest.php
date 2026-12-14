@@ -21,13 +21,6 @@ class PdfToolchainTest extends WP_UnitTestCase {
 	private const LIBRARIES = PERFPDF_DIR . '/vendor-prefixed/autoload.php';
 
 	/**
-	 * Whether the libraries were already loaded before this class asked for them.
-	 *
-	 * @var bool
-	 */
-	private static $loaded_before = false;
-
-	/**
 	 * The test document, made once.
 	 *
 	 * @var string
@@ -36,7 +29,6 @@ class PdfToolchainTest extends WP_UnitTestCase {
 
 	public static function set_up_before_class() {
 		parent::set_up_before_class();
-		self::$loaded_before = class_exists( Dompdf::class, false ) || in_array( self::LIBRARIES, get_included_files(), true );
 		require_once self::LIBRARIES;
 	}
 
@@ -74,8 +66,9 @@ class PdfToolchainTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_libraries_are_not_loaded_when_the_plugin_boots() {
-		// SPEC Must never 6: no PDF code on a request that does not make a PDF.
-		$this->assertFalse( self::$loaded_before );
+		// SPEC Must never 6: no PDF code on a request that does not make a PDF. Recorded by the bootstrap, before
+		// any test (PdfTest's included) made a PDF.
+		$this->assertFalse( PERFPDF_TESTS_LIBRARIES_AT_BOOT );
 	}
 
 	public function test_dompdf_is_our_prefixed_copy() {
