@@ -10,6 +10,9 @@
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       performant-pdf-invoices
+ * Requires Plugins:  woocommerce
+ * WC requires at least: 11.2
+ * WC tested up to:   11.3
  *
  * @package Performant\PdfInvoices
  */
@@ -36,4 +39,19 @@ require_once __DIR__ . '/src/Autoloader.php';
 Performant\PdfInvoices\Autoloader::register( __DIR__ . '/src' );
 
 register_activation_hook( __FILE__, array( Performant\PdfInvoices\Sequence::class, 'install' ) );
-add_action( 'plugins_loaded', array( Performant\PdfInvoices\Plugin::class, 'boot' ) );
+
+// WooCommerce reads these before it initialises, so they can't wait for Plugin::boot(). We add nothing to
+// checkout (SPEC Must never 6), so block checkout is compatible by construction; order data goes through the
+// CRUD API, so HPOS is too.
+add_action(
+	'before_woocommerce_init',
+	function () {
+		if ( class_exists( '\\Automattic\\WooCommerce\\Utilities\\FeaturesUtil' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERFPDF_FILE, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', PERFPDF_FILE, true );
+		}
+	}
+);
+
+// Boots only when WooCommerce is active at the minimum version; WC_VERSION is defined by plugins_loaded.
+add_action( 'plugins_loaded', array( Performant\PdfInvoices\Requirements::class, 'boot' ) );
