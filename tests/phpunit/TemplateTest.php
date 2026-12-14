@@ -126,7 +126,7 @@ class TemplateTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A theme's woocommerce/pdf/invoice.php wins; the filter wins over both.
+	 * A theme's woocommerce/pdf/<type>.php wins; the filter wins over both.
 	 */
 	public function test_theme_override_and_filter(): void {
 		register_theme_directory( dirname( __DIR__ ) . '/fixtures/themes' );
@@ -135,7 +135,7 @@ class TemplateTest extends WP_UnitTestCase {
 		$doc = $this->fixture( 'invoice' );
 
 		$this->assertStringContainsString( 'THEME OVERRIDE INV-0042', Template::html( $doc ) );
-		$this->assertStringContainsString( 'Ship to', Template::html( $this->fixture( 'packing-slip' ) ), 'No override for the packing slip: the plugin file is used.' );
+		$this->assertStringContainsString( 'THEME PACKING SLIP', Template::html( $this->fixture( 'packing-slip' ) ) );
 
 		$plugin_file = PERFPDF_DIR . '/templates/invoice.php';
 		$filter      = static function ( string $path, string $type, array $data ) use ( $plugin_file ): string {

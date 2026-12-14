@@ -44,6 +44,9 @@ final class Checks {
 		}
 		$checks['php_extensions'] = array( self::class, 'php_extensions' );
 		$checks['records_intact'] = array( self::class, 'records_intact' );
+		foreach ( array( DocumentData::INVOICE, DocumentData::PACKING_SLIP ) as $type ) {
+			$checks[ 'template_' . str_replace( '-', '_', $type ) ] = static fn(): array => self::template( $type );
+		}
 
 		$results = array();
 		foreach ( $checks as $id => $check ) {
@@ -195,6 +198,80 @@ final class Checks {
 	}
 
 	/**
+	 * A theme's override declares the plugin's template version, or a newer one (Must never 3). The file is named
+	 * relative to the theme folder, never as a full path.
+	 *
+	 * @param string $type invoice or packing-slip.
+	 * @return array{id: string, label: string, status: string, cause: string, fix: string}
+	 */
+	private static function template( string $type ): array {
+		// No document here: filter callbacks get the version and type only.
+		$data = array(
+			'version' => DocumentData::VERSION,
+			'type'    => $type,
+		);
+
+		$id        = 'template_' . str_replace( '-', '_', $type );
+		$plugin    = 'templates/' . $type . '.php';
+		$path      = Template::path( $type, $data );
+		$is_plugin = PERFPDF_DIR . '/' . $plugin === $path;
+		$current   = Template::version( PERFPDF_DIR . '/' . $plugin );
+		$version   = Template::version( $path );
+		$file      = self::theme_relative( $path );
+		$label     = self::label( $id ) . ': ' . self::template_source( $is_plugin, $file, $version );
+		if ( $is_plugin || $version >= $current ) {
+			return self::result( $id, $label );
+		}
+		if ( 0 === $version ) {
+			/* translators: %s: a file, such as woocommerce/pdf/invoice.php. */
+			$cause = sprintf( __( 'Your theme’s %s declares no @version, so the plugin can’t tell which variables it was written for.', 'performant-pdf-invoices' ), $file );
+			/* translators: 1: the template version, 2: the plugin's template file, such as templates/invoice.php. */
+			$fix = sprintf( __( 'Add @version %1$d to its header after checking it against the plugin’s %2$s.', 'performant-pdf-invoices' ), $current, $plugin );
+			return self::result( $id, $label, self::WARN, $cause, $fix );
+		}
+		/* translators: 1: a file, such as woocommerce/pdf/invoice.php; 2: its template version; 3: the plugin's. */
+		$cause = sprintf( __( 'Your theme’s %1$s was written for template version %2$d; the plugin now uses %3$d.', 'performant-pdf-invoices' ), $file, $version, $current );
+		// Must never 3: a deprecated variable keeps working for two majors.
+		/* translators: 1: the plugin's template file, such as templates/invoice.php; 2: a major version, such as 3. */
+		$fix = sprintf( __( 'Compare it with the plugin’s %1$s; deprecated variables keep working until %2$d.0.', 'performant-pdf-invoices' ), $plugin, $current + 2 );
+		return self::result( $id, $label, self::WARN, $cause, $fix );
+	}
+
+	/**
+	 * Where a template comes from, for the check's label.
+	 *
+	 * @param bool   $is_plugin Whether it is the plugin's own file.
+	 * @param string $file      The file relative to the theme folder.
+	 * @param int    $version   Its @version, 0 for none.
+	 */
+	private static function template_source( bool $is_plugin, string $file, int $version ): string {
+		if ( $is_plugin ) {
+			/* translators: %d: the template version. */
+			return sprintf( __( 'plugin, version %d', 'performant-pdf-invoices' ), $version );
+		}
+		return $version > 0
+			/* translators: 1: a file, such as woocommerce/pdf/invoice.php; 2: the template version. */
+			? sprintf( __( 'theme, %1$s, version %2$d', 'performant-pdf-invoices' ), $file, $version )
+			/* translators: %s: a file, such as woocommerce/pdf/invoice.php. */
+			: sprintf( __( 'theme, %s, no version', 'performant-pdf-invoices' ), $file );
+	}
+
+	/**
+	 * A template file relative to the child or parent theme's folder; just its name when it is elsewhere.
+	 *
+	 * @param string $path Absolute path to the file.
+	 */
+	private static function theme_relative( string $path ): string {
+		foreach ( array( get_stylesheet_directory(), get_template_directory() ) as $dir ) {
+			$dir = trailingslashit( wp_normalize_path( $dir ) );
+			if ( str_starts_with( wp_normalize_path( $path ), $dir ) ) {
+				return substr( wp_normalize_path( $path ), strlen( $dir ) );
+			}
+		}
+		return wp_basename( $path );
+	}
+
+	/**
 	 * The query for the newest orders with an invoice record. HPOS reads the condition from meta_query only; the
 	 * posts store takes meta_key and meta_compare.
 	 *
@@ -252,11 +329,13 @@ final class Checks {
 	 */
 	private static function label( string $id ): string {
 		$labels = array(
-			'sequence_table'   => __( 'Invoice numbering table', 'performant-pdf-invoices' ),
-			'documents_folder' => __( 'Folder for issued PDFs', 'performant-pdf-invoices' ),
-			'folder_protected' => __( 'Folder protection', 'performant-pdf-invoices' ),
-			'php_extensions'   => __( 'PHP extensions', 'performant-pdf-invoices' ),
-			'records_intact'   => __( 'Invoice records', 'performant-pdf-invoices' ),
+			'sequence_table'        => __( 'Invoice numbering table', 'performant-pdf-invoices' ),
+			'documents_folder'      => __( 'Folder for issued PDFs', 'performant-pdf-invoices' ),
+			'folder_protected'      => __( 'Folder protection', 'performant-pdf-invoices' ),
+			'php_extensions'        => __( 'PHP extensions', 'performant-pdf-invoices' ),
+			'records_intact'        => __( 'Invoice records', 'performant-pdf-invoices' ),
+			'template_invoice'      => __( 'Invoice template', 'performant-pdf-invoices' ),
+			'template_packing_slip' => __( 'Packing slip template', 'performant-pdf-invoices' ),
 		);
 		return $labels[ $id ] ?? $id;
 	}
