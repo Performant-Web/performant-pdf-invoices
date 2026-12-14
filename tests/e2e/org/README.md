@@ -7,11 +7,11 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `lifecycle.spec.ts` | activate → every screen → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind (QUALITY §3.1) |
 | `no-nags.spec.ts` | no notices from us outside our own screens |
 | `menus.spec.ts` | only the menu entries SPEC §7 declares (one Tools submenu) |
-| `no-outbound.spec.ts` | no outbound requests with default settings and consent declined |
+| `no-outbound.spec.ts` | no server-side request to another host and no third-party browser request over activation, a settings save, "Create PDF invoice", the Status tab, a due cron run and the shop, product, cart and checkout pages. Each flow runs with the plugin inactive first; only what core and WooCommerce also do then is allowed, and nothing called from our code. `fixtures/outbound-logger.php` logs the requests as a must-use plugin, removed after the run |
 | `consent.spec.ts` | nothing sent before opt-in or after opt-out |
 | `security.spec.ts` | every REST route and AJAX action refuses anonymous users, subscribers and missing nonces |
 | `textdomain.spec.ts` | no early text-domain loading notices; strings translatable |
-| `autoload.spec.ts` | autoloaded options grow by at most 2 KB |
+| `autoload.spec.ts` | autoloaded options grow by at most 2 KB over the same flows (`utils/org-flows.ts`), and `perfpdf_settings` is saved with autoload off |
 | `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 |
 | `a11y.spec.ts` | axe-core: no serious or critical violations on our screens |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings |
