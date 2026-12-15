@@ -13,6 +13,7 @@ use Performant\PdfInvoices\Admin\StatusScreen;
 use Performant\PdfInvoices\Documents;
 use Performant\PdfInvoices\Sequence;
 use Performant\PdfInvoices\Settings;
+use Performant\PdfInvoices\Storage;
 use WP_UnitTestCase;
 
 /**
@@ -244,6 +245,45 @@ class StatusScreenTest extends WP_UnitTestCase {
 			$this->assertMatchesRegularExpression( '#<tr><th scope="row">' . $script . '</th><td>[^<]+</td><td>(Covered|Missing \d+ of \d+ characters)</td></tr>#', $table[0] );
 		}
 		$this->assertStringContainsString( 'Covered means the fonts have the characters.', $html );
+	}
+
+	public function test_a_check_that_does_not_pass_points_to_copy_diagnostics() {
+		$dir      = Storage::base_dir();
+		$htaccess = $dir . '/.htaccess';
+		wp_mkdir_p( $dir );
+		$files = array(
+			'index.php' => "<?php\n// Silence is golden.\n",
+			'.htaccess' => "Require all denied\n",
+		);
+		foreach ( $files as $file => $contents ) {
+			if ( ! file_exists( $dir . '/' . $file ) ) {
+				file_put_contents( $dir . '/' . $file, $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			}
+		}
+		$saved = (string) file_get_contents( $htaccess ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+
+		$passed = $this->render();
+		$this->assertStringContainsString( 'All checks passed.', $passed );
+		$this->assertStringNotContainsString( 'perfpdf-checks-help', $passed );
+		$this->assertStringNotContainsString( 'tab=support', $passed );
+
+		wp_delete_file( $htaccess );
+		try {
+			$html = $this->render();
+		} finally {
+			file_put_contents( $htaccess, $saved ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+
+		$link = esc_url(
+			add_query_arg(
+				array(
+					'page' => 'perfpdf',
+					'tab'  => 'support',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		$this->assertStringContainsString( '</table><p class="perfpdf-checks-help">Need help? <a href="' . $link . '">Copy diagnostics</a> and paste them into a support request.</p>', $html );
 	}
 
 	public function test_the_tabs_mark_the_open_one() {

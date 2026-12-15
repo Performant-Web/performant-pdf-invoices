@@ -108,6 +108,7 @@ test.describe( 'Status tab', () => {
 		await expect( page.getByRole( 'heading', { name: 'Checks' } ) ).toBeVisible();
 		await expect( page.getByText( 'All checks passed.' ) ).toBeVisible();
 		await expect( page.getByRole( 'table', { name: 'Checks' } ) ).toHaveCount( 0 );
+		await expect( page.locator( '.perfpdf-checks-help' ) ).toHaveCount( 0 );
 	} );
 
 	test( 'a missing numbering table shows as a failed check with its cause and fix', async ( { admin, page } ) => {
@@ -119,8 +120,13 @@ test.describe( 'Status tab', () => {
 			await expect( row ).toContainText( 'The invoice numbering table is missing, so no invoice can be issued.' );
 			await expect( row ).toContainText( 'Fix: Deactivate and activate PDF Invoices to create it.' );
 			await expect( page.getByText( 'All checks passed.' ) ).toHaveCount( 0 );
+			await expect( page.locator( '.perfpdf-checks-help' ) ).toHaveText( 'Need help? Copy diagnostics and paste them into a support request.' );
 			await page.screenshot( { path: test.info().outputPath( 'status-checks-failed.png' ), fullPage: true } );
 			expect( await seriousViolations( page ) ).toEqual( [] );
+
+			await page.locator( '.perfpdf-checks-help' ).getByRole( 'link', { name: 'Copy diagnostics' } ).click();
+			await expect( page ).toHaveURL( /page=perfpdf&tab=support/ );
+			await expect( page.getByRole( 'textbox', { name: 'Diagnostics' } ) ).toBeVisible();
 		} finally {
 			wp( 'eval', 'Performant\\PdfInvoices\\Sequence::install();' );
 		}
