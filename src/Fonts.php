@@ -95,10 +95,20 @@ final class Fonts {
 		$points = array();
 		foreach ( (array) preg_split( '//u', $text, -1, PREG_SPLIT_NO_EMPTY ) as $char ) {
 			if ( ! preg_match( '/\s/u', (string) $char ) ) {
-				$points[ (int) mb_ord( (string) $char, 'UTF-8' ) ] = true;
+				$points[ self::code_point( (string) $char ) ] = true;
 			}
 		}
 		return $points;
+	}
+
+	/**
+	 * One character's code point: UTF-32BE is the code point as four bytes (WordPress polyfills mb_ord() only from 7.1).
+	 *
+	 * @param string $char One UTF-8 character.
+	 */
+	private static function code_point( string $char ): int {
+		$bytes = unpack( 'N', (string) mb_convert_encoding( $char, 'UTF-32BE', 'UTF-8' ) );
+		return is_array( $bytes ) ? (int) $bytes[1] : 0;
 	}
 
 	/**
