@@ -63,9 +63,15 @@ final class OrderBox {
 		if ( '' !== $refunded ) {
 			$label .= ' ' . sprintf( '<strong class="perfpdf-refunded">%s</strong>', esc_html( $refunded ) );
 		}
+		echo '<p>' . $label . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+
+		// Storage refuses to print a record whose hash no longer matches, so a link would only lead to a 500.
+		if ( ! StatusScreen::intact( $record ) ) {
+			echo '<p class="notice notice-warning inline">' . esc_html__( 'Record changed outside the plugin, so no PDF can be made from it. Restore this order\'s record from a backup.', 'performant-pdf-invoices' ) . '</p>';
+			return;
+		}
 		printf(
-			'<p>%1$s</p><p><a href="%2$s" target="_blank" rel="noopener">%3$s</a></p>',
-			$label, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+			'<p><a href="%1$s" target="_blank" rel="noopener">%2$s</a></p>',
 			esc_url( Download::url( $order, 'invoice' ) ),
 			esc_html__( 'Download invoice (PDF)', 'performant-pdf-invoices' )
 		);
