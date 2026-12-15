@@ -35,16 +35,18 @@ test.describe( 'Org pain suite: text domain', () => {
 	test( 'German: no early loading notice for our domain on our tabs and the front page', async ( { admin, page } ) => {
 		clearDebugLog();
 
-		await admin.visitAdminPage( 'admin.php', 'page=perfpdf' );
-		// The translation is in use, so the check below would see early loading if there were any.
-		await expect( page.getByRole( 'navigation', { name: 'PDF-Rechnungen-Ansichten' } ) ).toBeVisible();
-		await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
-		await expect( page.getByRole( 'navigation', { name: 'PDF-Rechnungen-Ansichten' } ) ).toBeVisible();
+		const labels: string[] = [];
+		for ( const query of [ 'page=perfpdf', 'page=perfpdf&tab=status' ] ) {
+			await admin.visitAdminPage( 'admin.php', query );
+			labels.push( ( await page.locator( '.nav-tab-wrapper' ).getAttribute( 'aria-label' ) ) ?? '' );
+		}
 		await page.goto( '/' );
 
 		const early = readDebugLog()
 			.split( '\n' )
 			.filter( ( line ) => line.includes( '_load_textdomain_just_in_time' ) && line.includes( 'performant-pdf-invoices' ) );
 		expect( early, 'early text-domain loading notices for performant-pdf-invoices' ).toEqual( [] );
+		// The translation was in use, so the check above would have seen early loading if there were any.
+		expect( labels, 'our tabs\' navigation label, in German' ).toEqual( [ 'PDF-Rechnungen-Ansichten', 'PDF-Rechnungen-Ansichten' ] );
 	} );
 } );
