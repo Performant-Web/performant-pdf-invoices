@@ -256,11 +256,8 @@ check_e2e() {
 # that starts without the option would get it from cron partway through the
 # step, so the step first finishes the migration with Action Scheduler's own
 # command, as cron would. If there is still no option (no Action Scheduler),
-# nothing is written.
-# The step also starts with a deactivate and re-activate, so both states are
-# measured after a toggle: before any toggle, CI's first active load made one
-# more query in plugins_loaded (WooCommerce's, 4 against 3), and after the
-# toggle the active and inactive rows were the same, hook for hook.
+# nothing is written. The step never writes a value of its own: it writes back
+# the value the site had, or the one the migration set.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
