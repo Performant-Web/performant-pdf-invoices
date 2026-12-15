@@ -9,9 +9,16 @@ import { resetPluginData, wp } from '../utils/org-flows';
 // The plugin folder is the developer's checkout (a bind mount), so uninstall runs through WP-CLI with --skip-delete:
 // the same uninstall.php the Plugins screen's "Delete" runs, without removing the files.
 
-const PLUGIN = 'performant-pdf-invoices/performant-pdf-invoices';
 const SETTINGS = '/wp-admin/admin.php?page=perfpdf';
 const KEPT_META = [ '_perfpdf_invoice', '_perfpdf_packing_slip' ];
+
+// Names the e2e suite's own fixtures use on the shared dev site, not the plugin: the fixture theme's mods, the
+// frontend-zero options, visual.spec's logo meta and no-outbound's log in uploads.
+const TEST_FIXTURES = /^(theme_mods_perfpdf-test-theme|perfpdf_e2e_|_perfpdf_visual_|perfpdf-outbound)/;
+
+function ours( names: string[] ): string[] {
+	return names.filter( ( name ) => ! TEST_FIXTURES.test( name ) );
+}
 
 // Everything named `perfpdf` on the site: options, user meta, order meta (posts and HPOS), cron, Action Scheduler,
 // tables, and the uploads folder.
@@ -71,9 +78,9 @@ test.describe( 'Org pain suite: lifecycle', () => {
 		test.setTimeout( 180_000 );
 		clearDebugLog();
 
-		await page.goto( '/wp-admin/plugins.php' );
-		await page.locator( `tr[data-plugin="${ PLUGIN }.php"] .activate a` ).click();
-		await page.waitForLoadState();
+		// WP-CLI, not the Plugins screen: activating or deactivating there makes WordPress and WooCommerce fetch
+		// remote feeds, which hang the page on a site without network (#78). The hooks that run are the same.
+		wp( 'plugin', 'activate', 'performant-pdf-invoices' );
 		wp( 'plugin', 'is-active', 'performant-pdf-invoices' ); // Throws when activation failed.
 		resetPluginData();
 
@@ -98,21 +105,18 @@ test.describe( 'Org pain suite: lifecycle', () => {
 		await page.waitForLoadState();
 		await expect( page.locator( '#woocommerce-order-notes' ).getByText( /PDF invoice \S+ issued\./ ) ).toBeVisible();
 
-		await page.goto( '/wp-admin/plugins.php' );
-		await page.locator( `tr[data-plugin="${ PLUGIN }.php"] .deactivate a` ).click();
-		await page.waitForLoadState();
+		wp( 'plugin', 'deactivate', 'performant-pdf-invoices' );
 		wp( 'plugin', 'uninstall', 'performant-pdf-invoices', '--skip-delete' );
 
 		const scan = JSON.parse( wp( 'eval', SCAN ) ) as Scan;
-		// The pain suite's fixture theme (tests/fixtures/themes/perfpdf-test-theme) is the tests', not the plugin's.
-		expect( scan.options.filter( ( name ) => ! name.startsWith( 'theme_mods_perfpdf-test-theme' ) ) ).toEqual( [] );
-		expect( scan.usermeta ).toEqual( [] );
-		expect( scan.meta.filter( ( key ) => ! KEPT_META.includes( key ) ) ).toEqual( [] );
+		expect( ours( scan.options ) ).toEqual( [] );
+		expect( ours( scan.usermeta ) ).toEqual( [] );
+		expect( ours( scan.meta ).filter( ( key ) => ! KEPT_META.includes( key ) ) ).toEqual( [] );
 		expect( scan.meta ).toContain( '_perfpdf_invoice' );
 		expect( scan.cron ).toBe( false );
 		expect( scan.actions ).toEqual( [] );
 		expect( scan.tables ).toEqual( [] );
-		expect( scan.uploads ).toEqual( [] );
+		expect( ours( scan.uploads ) ).toEqual( [] );
 		expect( ourLogLines( readDebugLog() ) ).toEqual( [] );
 	} );
 } );
