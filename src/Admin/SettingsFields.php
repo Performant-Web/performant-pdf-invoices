@@ -46,7 +46,7 @@ final class SettingsFields {
 				'help' => __( 'Used for the first invoice, and whenever it is higher than the last number used. Numbers never go down, so no number is used twice.', 'performant-pdf-invoices' ),
 			),
 			'storage'               => $this->field( 'storage', __( 'Issued invoices', 'performant-pdf-invoices' ), 'storage', true ) + array(
-				'help' => __( 'An issued invoice never changes either way.', 'performant-pdf-invoices' ),
+				'help' => __( 'An issued invoice never changes either way. PDFs already kept stay in uploads/performant-pdf-invoices.', 'performant-pdf-invoices' ),
 			),
 		);
 	}

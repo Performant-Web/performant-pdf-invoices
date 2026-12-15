@@ -44,6 +44,11 @@ final class Plugin {
 		// loaded only when a refund is made, never on a front-end page load (SPEC §5.6).
 		add_action( 'woocommerce_order_refunded', array( Refunds::class, 'mark' ), 10, 2 );
 
+		// Orders are deleted from the admin screens and by WooCommerce's cron, never on a front-end page load (#66).
+		if ( is_admin() || wp_doing_cron() ) {
+			Retention::register();
+		}
+
 		if ( is_admin() ) {
 			( new Admin\SettingsScreen() )->register();
 			( new Admin\OrderActions() )->register();
