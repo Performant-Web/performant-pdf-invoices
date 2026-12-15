@@ -104,7 +104,8 @@ test.describe( 'Org pain suite: lifecycle', () => {
 		wp( 'plugin', 'uninstall', 'performant-pdf-invoices', '--skip-delete' );
 
 		const scan = JSON.parse( wp( 'eval', SCAN ) ) as Scan;
-		expect( scan.options ).toEqual( [] );
+		// The pain suite's fixture theme (tests/fixtures/themes/perfpdf-test-theme) is the tests', not the plugin's.
+		expect( scan.options.filter( ( name ) => ! name.startsWith( 'theme_mods_perfpdf-test-theme' ) ) ).toEqual( [] );
 		expect( scan.usermeta ).toEqual( [] );
 		expect( scan.meta.filter( ( key ) => ! KEPT_META.includes( key ) ) ).toEqual( [] );
 		expect( scan.meta ).toContain( '_perfpdf_invoice' );
