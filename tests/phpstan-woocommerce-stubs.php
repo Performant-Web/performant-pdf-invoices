@@ -95,6 +95,8 @@ namespace {
 		 * @return void
 		 */
 		public function update_meta_data( string $key, $value, int $meta_id = 0 ) {}
+		/** @return void */
+		public function delete_meta_data( string $key ) {}
 		/** @return int */
 		public function save() {}
 		/** @return int */

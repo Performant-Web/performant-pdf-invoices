@@ -167,6 +167,88 @@ class RefundsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<strong class="perfpdf-refunded">Refunded</strong>', $this->box( $this->fresh( $order ) ) );
 	}
 
+	public function test_the_refund_deleted_hook_is_registered_by_class_name() {
+		$this->assertSame( 10, has_action( 'woocommerce_refund_deleted', array( Refunds::class, 'unmark' ) ) );
+	}
+
+	public function test_deleting_the_only_refund_removes_the_mark() {
+		$order  = $this->issued();
+		$before = $this->raw_record( $order );
+		$refund = $this->refund( $order, '5.00' );
+
+		$this->delete_refund( $refund );
+
+		$order = $this->fresh( $order );
+		$this->assertSame( '', $order->get_meta( Refunds::META, true, 'edit' ) );
+		$this->assertSame( '', Refunds::label( $order ) );
+		$formatted = Documents::get( $order )['formatted'];
+		$this->assertSame( 'Refund removed; invoice ' . $formatted . ' no longer marked as refunded.', $this->newest_note( $order ) );
+		$this->assertSame( $before, $this->raw_record( $order ), 'The invoice meta is byte-for-byte unchanged.' );
+		$this->assertTrue( StatusScreen::intact( Documents::get( $order ) ) );
+	}
+
+	public function test_deleting_the_second_of_two_partial_refunds_keeps_the_first() {
+		$order  = $this->issued();
+		$before = $this->raw_record( $order );
+		$first  = $this->refund( $order, '5.00' );
+		$second = $this->refund( $this->fresh( $order ), '6.00' );
+
+		$this->delete_refund( $second );
+
+		$order = $this->fresh( $order );
+		$this->assertSame( array( $first->get_id() ), array_column( Refunds::marks( $order ), 'refund_id' ) );
+		$this->assertSame( 'Partly refunded', Refunds::label( $order ) );
+		$formatted = Documents::get( $order )['formatted'];
+		$this->assertSame( 'Refund removed; invoice ' . $formatted . ' marked as partly refunded.', $this->newest_note( $order ) );
+		$this->assertSame( $before, $this->raw_record( $order ) );
+	}
+
+	public function test_deleting_a_partial_refund_beside_a_full_one_stays_refunded() {
+		$order  = $this->issued();
+		$before = $this->raw_record( $order );
+		$this->refund( $order, '20.00' );
+		// WooCommerce refuses money beyond the order total, so the partial refund beside a full one is a zero-amount
+		// refund (items returned to stock, no money back).
+		$partial = $this->refund( $this->fresh( $order ), '0.00' );
+		$this->assertCount( 2, Refunds::marks( $this->fresh( $order ) ) );
+
+		$this->delete_refund( $partial );
+
+		$order = $this->fresh( $order );
+		$this->assertSame( 'Refunded', Refunds::label( $order ) );
+		$formatted = Documents::get( $order )['formatted'];
+		$this->assertSame( 'Refund removed; invoice ' . $formatted . ' marked as refunded.', $this->newest_note( $order ) );
+		$this->assertSame( $before, $this->raw_record( $order ) );
+	}
+
+	public function test_deleting_a_refund_on_an_order_without_an_invoice_writes_nothing() {
+		$order  = $this->order();
+		$refund = $this->refund( $order, '5.00' );
+		$notes  = $this->notes( $this->fresh( $order ) );
+
+		$this->delete_refund( $refund );
+
+		$order = $this->fresh( $order );
+		$this->assertSame( '', $order->get_meta( Refunds::META, true, 'edit' ) );
+		$this->assertSame( $notes, $this->notes( $order ) );
+	}
+
+	public function test_deleting_a_refund_that_was_never_marked_writes_nothing() {
+		$order  = $this->order();
+		$refund = $this->refund( $order, '5.00' );
+		$this->assertIsArray( Documents::issue( $this->fresh( $order ) ) );
+		$order  = $this->fresh( $order );
+		$before = $this->raw_record( $order );
+		$notes  = $this->notes( $order );
+
+		$this->delete_refund( $refund );
+
+		$order = $this->fresh( $order );
+		$this->assertSame( '', $order->get_meta( Refunds::META, true, 'edit' ) );
+		$this->assertSame( $notes, $this->notes( $order ) );
+		$this->assertSame( $before, $this->raw_record( $order ) );
+	}
+
 	public function test_works_with_hpos_off() {
 		update_option( 'woocommerce_custom_orders_table_enabled', 'no' );
 		try {
@@ -200,6 +282,30 @@ class RefundsTest extends WP_UnitTestCase {
 		);
 		$this->assertInstanceOf( \WC_Order_Refund::class, $refund, is_wp_error( $refund ) ? $refund->get_error_message() : '' );
 		return $refund;
+	}
+
+	/**
+	 * Delete a refund as the order screen's "Delete refund" does (WC_AJAX::delete_refund()).
+	 *
+	 * @param \WC_Order_Refund $refund The refund.
+	 */
+	private function delete_refund( \WC_Order_Refund $refund ): void {
+		$refund_id = $refund->get_id();
+		$order_id  = $refund->get_parent_id();
+		$refund->delete( true );
+		do_action( 'woocommerce_refund_deleted', $refund_id, $order_id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+	}
+
+	/**
+	 * The order's newest note: the highest ID, since notes added in the same second share a date.
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private function newest_note( \WC_Order $order ): string {
+		$notes = wc_get_order_notes( array( 'order_id' => $order->get_id() ) );
+		usort( $notes, static fn( $a, $b ) => $b->id <=> $a->id );
+		$this->assertNotEmpty( $notes );
+		return (string) $notes[0]->content;
 	}
 
 	/**

@@ -53,6 +53,42 @@ final class Refunds {
 	}
 
 	/**
+	 * Take a deleted refund off the order's marks, if it was marked, and note what the mark now says (#129).
+	 * WooCommerce fires woocommerce_refund_deleted after the refund is gone, so its total refunded no longer counts it.
+	 *
+	 * @param int|mixed $refund_id The deleted refund's ID.
+	 * @param int|mixed $order_id  Its order's ID.
+	 */
+	public static function unmark( $refund_id, $order_id ): void {
+		$order = wc_get_order( (int) $order_id );
+		if ( ! $order instanceof \WC_Order || null === Documents::get( $order ) ) {
+			return;
+		}
+		$marks = self::marks( $order );
+		$left  = array_values( array_filter( $marks, static fn( array $mark ): bool => (int) $refund_id !== $mark['refund_id'] ) );
+		if ( count( $left ) === count( $marks ) ) {
+			return;
+		}
+
+		if ( array() === $left ) {
+			$order->delete_meta_data( self::META );
+			/* translators: %s: the invoice number, as printed. */
+			$note = __( 'Refund removed; invoice %s no longer marked as refunded.', 'performant-pdf-invoices' );
+		} else {
+			$order->update_meta_data( self::META, $left );
+			$note = self::fully_refunded( $order )
+				/* translators: %s: the invoice number, as printed. */
+				? __( 'Refund removed; invoice %s marked as refunded.', 'performant-pdf-invoices' )
+				/* translators: %s: the invoice number, as printed. */
+				: __( 'Refund removed; invoice %s marked as partly refunded.', 'performant-pdf-invoices' );
+		}
+		$order->save();
+
+		$record = Documents::get( $order );
+		$order->add_order_note( sprintf( $note, (string) ( $record['formatted'] ?? '' ) ) );
+	}
+
+	/**
 	 * The order's refund marks, oldest first.
 	 *
 	 * @param \WC_Order $order The order.

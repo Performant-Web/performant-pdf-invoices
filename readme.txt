@@ -65,7 +65,7 @@ Nothing. The invoice was made from a copy of the order's details saved when it w
 
 = What happens to an invoice when I refund the order? =
 
-The invoice stays as issued. The Status tab and the order's "PDF documents" box mark it "Refunded" or "Partly refunded", and a note is added to the order.
+The invoice stays as issued. The Status tab and the order's "PDF documents" box mark it "Refunded" or "Partly refunded", and a note is added to the order. If you delete the refund, the mark follows what is still refunded, with a note.
 
 = Can an invoice number be skipped or used twice? =
 
@@ -96,7 +96,7 @@ No. None of the PDF code loads on your shop's pages or in the checkout request. 
 * Order screen: when an invoice's saved record was changed outside the plugin, the "PDF documents" box says so, and how to fix it, instead of offering a download link that fails.
 * Copy diagnostics (WooCommerce → PDF Invoices → Support): the plain-text support block that lists your versions, settings, numbering, template overrides and any problems found, without customer data or your shop's details, with a button to copy it. Without JavaScript, select the text and copy it.
 * Site Health: Tools → Site Health → Info has a Performant PDF Invoices section with the same settings, numbering, PDF engine, template and problem lines, so WordPress's "Copy site info to clipboard" includes them.
-* Refunds: when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded" on the Status tab and in the order's "PDF documents" box, with an order note. The issued invoice, its number and its PDF stay exactly as issued.
+* Refunds: when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded" on the Status tab and in the order's "PDF documents" box, with an order note. Deleting a refund updates or removes the mark, with a note. The issued invoice, its number and its PDF stay exactly as issued.
 * Multisite: network-activating the plugin gives every site its invoice numbering table (on very large networks, a site gets it with its first invoice), and so does each site created afterwards. Each site numbers its invoices on its own.
 * PDF engine: a document's HTML printed as an A4 or US Letter PDF with the bundled Dompdf, with embedded fonts and no remote loading.
 * Front-end pages no longer load the plugin's settings code when another plugin saves a new option.
