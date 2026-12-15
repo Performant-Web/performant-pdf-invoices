@@ -298,6 +298,7 @@ check_budget() {
 		flag
 		queries >/dev/null || exit 1
 		on=$(lower) || exit 1
+		firstrows=$(wbig profile stage --all --spotlight --fields=hook,query_count --format=csv 2>&1 | tail -n +2 | tr "\n" " ")
 		w plugin deactivate performant-pdf-invoices $net --quiet
 		hold_as
 		flag
@@ -306,7 +307,7 @@ check_budget() {
 		offrows=$(wbig profile stage --all --spotlight --fields=hook,query_count --format=csv 2>&1 | tail -n +2 | tr "\n" " ")
 		w plugin activate performant-pdf-invoices $net --quiet; hold_as
 		onrows=$(wbig profile stage --all --spotlight --fields=hook,query_count --format=csv 2>&1 | tail -n +2 | tr "\n" " ")
-		echo "front-end queries: active $on, inactive $off; as=$as; ON $onrows; OFF $offrows"
+		echo "front-end queries: active $on, inactive $off; as=$as; FIRST $firstrows; ON $onrows; OFF $offrows"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 -E '^(front-end queries|wp profile failed):' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
