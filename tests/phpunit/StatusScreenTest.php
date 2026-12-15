@@ -128,6 +128,31 @@ class StatusScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Record changed', $rows[1] );
 	}
 
+	public function test_a_refunded_invoice_shows_its_marker() {
+		$full    = $this->issued( 'Voll Erstattet', '-3 days' );
+		$partial = $this->issued( 'Teil Erstattet', '-2 days' );
+		$this->issued( 'Nicht Erstattet', '-1 day' );
+		foreach ( array( array( $full, '20.00' ), array( $partial, '5.00' ) ) as list( $order, $amount ) ) {
+			$this->assertInstanceOf(
+				\WC_Order_Refund::class,
+				wc_create_refund(
+					array(
+						'amount'   => $amount,
+						'order_id' => $order->get_id(),
+					)
+				)
+			);
+		}
+		wp_cache_flush();
+
+		$rows = $this->rows( $this->render() );
+		$this->assertCount( 3, $rows );
+		$this->assertStringNotContainsString( 'perfpdf-refunded', $rows[0] );
+		$this->assertStringContainsString( ' <strong class="perfpdf-refunded">Partly refunded</strong></td>', $rows[1] );
+		$this->assertStringContainsString( ' <strong class="perfpdf-refunded">Refunded</strong></td>', $rows[2] );
+		$this->assertStringNotContainsString( 'Record changed', $rows[2] );
+	}
+
 	public function test_twenty_rows_a_page() {
 		for ( $i = 25; $i > 0; $i-- ) {
 			$this->issued( "Customer {$i}", "-{$i} hours" );

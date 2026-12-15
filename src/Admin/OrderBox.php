@@ -9,6 +9,7 @@ namespace Performant\PdfInvoices\Admin;
 
 use Performant\PdfInvoices\Documents;
 use Performant\PdfInvoices\Download;
+use Performant\PdfInvoices\Refunds;
 
 /**
  * Shows the order's invoice and a link to download it, on the HPOS and the legacy order screens. Hooked from
@@ -56,10 +57,15 @@ final class OrderBox {
 
 		$date = wp_date( (string) get_option( 'date_format' ), (int) strtotime( (string) $record['date'] ) );
 		/* translators: 1: the invoice number, as printed; 2: the issue date. */
-		$label = sprintf( __( 'Invoice %1$s, %2$s', 'performant-pdf-invoices' ), (string) $record['formatted'], (string) $date );
+		$label = esc_html( sprintf( __( 'Invoice %1$s, %2$s', 'performant-pdf-invoices' ), (string) $record['formatted'], (string) $date ) );
+
+		$refunded = Refunds::label( $order );
+		if ( '' !== $refunded ) {
+			$label .= ' ' . sprintf( '<strong class="perfpdf-refunded">%s</strong>', esc_html( $refunded ) );
+		}
 		printf(
 			'<p>%1$s</p><p><a href="%2$s" target="_blank" rel="noopener">%3$s</a></p>',
-			esc_html( $label ),
+			$label, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 			esc_url( Download::url( $order, 'invoice' ) ),
 			esc_html__( 'Download invoice (PDF)', 'performant-pdf-invoices' )
 		);

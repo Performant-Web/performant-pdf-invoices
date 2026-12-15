@@ -10,10 +10,11 @@ namespace Performant\PdfInvoices\Admin;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\PdfInvoices\Documents;
 use Performant\PdfInvoices\Fonts;
+use Performant\PdfInvoices\Refunds;
 
 /**
  * The checks, the test PDF button, the fonts' coverage, then the orders that have an invoice record, from the record
- * itself (the issue-time snapshot), never from the live order. Reads order meta only, through WooCommerce's own
+ * itself (the issue-time snapshot), never from the live order; a refund mark (Refunds) shows beside the number. Reads order meta only, through WooCommerce's own
  * query classes (HPOS on or off). Only the Fonts table loads the bundled font library, on this tab alone.
  * Rendered by SettingsScreen, which checks the capability.
  */
@@ -148,6 +149,10 @@ final class StatusScreen {
 		$data   = is_array( $record['data'] ?? null ) ? $record['data'] : array();
 
 		echo '<tr><td>' . esc_html( (string) ( $record['formatted'] ?? '' ) );
+		$refunded = Refunds::label( $order );
+		if ( '' !== $refunded ) {
+			echo ' <strong class="perfpdf-refunded">' . esc_html( $refunded ) . '</strong>';
+		}
 		if ( ! self::intact( $record ) ) {
 			// WordPress's error colour (#d63638), as on its own form errors.
 			echo ' <strong class="perfpdf-changed" style="color:#d63638">' . esc_html__( 'Record changed outside the plugin', 'performant-pdf-invoices' ) . '</strong>';
