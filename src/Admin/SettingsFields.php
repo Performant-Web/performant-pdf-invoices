@@ -25,28 +25,31 @@ final class SettingsFields {
 	public function all(): array {
 		$placeholders = __( 'You can use {year}, {month} and {day}.', 'performant-pdf-invoices' );
 		return array(
-			'shop_name'             => $this->field( 'shop', __( 'Shop name', 'performant-pdf-invoices' ), 'text' ),
-			'address'               => $this->field( 'shop', __( 'Address', 'performant-pdf-invoices' ), 'textarea' ),
-			'tax_id'                => $this->field( 'shop', __( 'Tax ID', 'performant-pdf-invoices' ), 'text' ),
-			'logo'                  => $this->field( 'shop', __( 'Logo', 'performant-pdf-invoices' ), 'logo', true ),
-			'accent'                => $this->field( 'shop', __( 'Accent colour', 'performant-pdf-invoices' ), 'colour' ),
-			'footer'                => $this->field( 'shop', __( 'Footer text', 'performant-pdf-invoices' ), 'textarea' ),
-			'invoice_statuses'      => $this->field( 'documents', __( 'Create the invoice when an order becomes', 'performant-pdf-invoices' ), 'statuses', true ),
-			'packing_slip_statuses' => $this->field( 'documents', __( 'Create the packing slip when an order becomes', 'performant-pdf-invoices' ), 'statuses', true ),
-			'prefix'                => $this->field( 'numbers', __( 'Prefix', 'performant-pdf-invoices' ), 'text' ) + array( 'help' => $placeholders ),
-			'suffix'                => $this->field( 'numbers', __( 'Suffix', 'performant-pdf-invoices' ), 'text' ) + array( 'help' => $placeholders ),
-			'padding'               => $this->field( 'numbers', __( 'Digits', 'performant-pdf-invoices' ), 'number' ) + array(
+			'shop_name'                 => $this->field( 'shop', __( 'Shop name', 'performant-pdf-invoices' ), 'text' ),
+			'address'                   => $this->field( 'shop', __( 'Address', 'performant-pdf-invoices' ), 'textarea' ),
+			'tax_id'                    => $this->field( 'shop', __( 'Tax ID', 'performant-pdf-invoices' ), 'text' ),
+			'logo'                      => $this->field( 'shop', __( 'Logo', 'performant-pdf-invoices' ), 'logo', true ),
+			'accent'                    => $this->field( 'shop', __( 'Accent colour', 'performant-pdf-invoices' ), 'colour' ),
+			'footer'                    => $this->field( 'shop', __( 'Footer text', 'performant-pdf-invoices' ), 'textarea' ),
+			'invoice_statuses'          => $this->field( 'documents', __( 'Create the invoice when an order becomes', 'performant-pdf-invoices' ), 'statuses', true ),
+			'packing_slip_statuses'     => $this->field( 'documents', __( 'Create the packing slip when an order becomes', 'performant-pdf-invoices' ), 'statuses', true ),
+			'prefix'                    => $this->field( 'numbers', __( 'Prefix', 'performant-pdf-invoices' ), 'text' ) + array( 'help' => $placeholders ),
+			'suffix'                    => $this->field( 'numbers', __( 'Suffix', 'performant-pdf-invoices' ), 'text' ) + array( 'help' => $placeholders ),
+			'padding'                   => $this->field( 'numbers', __( 'Digits', 'performant-pdf-invoices' ), 'number' ) + array(
 				'min'  => 0,
 				'max'  => 10,
 				'help' => __( 'Shorter numbers are filled with zeros. 0 means no filling.', 'performant-pdf-invoices' ),
 			),
-			'yearly_reset'          => $this->field( 'numbers', __( 'Start again at 1 each year', 'performant-pdf-invoices' ), 'checkbox' ),
-			'start_number'          => $this->field( 'numbers', __( 'Start numbering at', 'performant-pdf-invoices' ), 'number' ) + array(
+			'yearly_reset'              => $this->field( 'numbers', __( 'Start again at 1 each year', 'performant-pdf-invoices' ), 'checkbox' ),
+			'start_number'              => $this->field( 'numbers', __( 'Start numbering at', 'performant-pdf-invoices' ), 'number' ) + array(
 				'min'  => 1,
 				'help' => __( 'Used for the first invoice, and whenever it is higher than the last number used. Numbers never go down, so no number is used twice.', 'performant-pdf-invoices' ),
 			),
-			'storage'               => $this->field( 'storage', __( 'Issued invoices', 'performant-pdf-invoices' ), 'storage', true ) + array(
+			'storage'                   => $this->field( 'storage', __( 'Issued invoices', 'performant-pdf-invoices' ), 'storage', true ) + array(
 				'help' => __( 'An issued invoice never changes either way. PDFs already kept stay in uploads/performant-pdf-invoices.', 'performant-pdf-invoices' ),
+			),
+			'delete_files_on_uninstall' => $this->field( 'storage', __( 'Delete stored PDF files when the plugin is deleted', 'performant-pdf-invoices' ), 'checkbox' ) + array(
+				'help' => __( 'Invoices are accounting records. Keep a copy before you tick this.', 'performant-pdf-invoices' ),
 			),
 		);
 	}

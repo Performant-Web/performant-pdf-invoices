@@ -53,6 +53,67 @@ final class Sequence {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a schema check, not cacheable.
 		if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
 			update_option( self::VERSION_OPTION, self::DB_VERSION );
+			self::raise_from_records();
+		}
+	}
+
+	/**
+	 * Raise each invoice sequence to the highest number in the invoice records already on the site. Uninstall keeps
+	 * those records, so a reinstall continues where the old install stopped and reuses no number (Must never 5).
+	 * A record does not say whether it was taken with yearly reset on, so both `invoice` and `invoice:<year>` are
+	 * raised: a sequence may skip ahead, never repeat.
+	 *
+	 * @throws SequenceUnavailable When the table is missing.
+	 */
+	public static function raise_from_records(): void {
+		$highest = array();
+		foreach ( self::kept_records() as $record ) {
+			$number = (int) ( $record['number'] ?? 0 );
+			try {
+				$issued = new \DateTimeImmutable( (string) ( $record['date'] ?? '' ) );
+			} catch ( \Exception $e ) {
+				continue;
+			}
+			foreach ( array( false, true ) as $yearly ) {
+				$name             = NumberFormat::sequence_name( DocumentData::INVOICE, $issued, array( 'yearly_reset' => $yearly ) );
+				$highest[ $name ] = max( $highest[ $name ] ?? 0, $number );
+			}
+		}
+		foreach ( $highest as $name => $number ) {
+			self::raise_to( (string) $name, $number );
+		}
+	}
+
+	/**
+	 * Every `_perfpdf_invoice` record in order meta, HPOS or posts storage, read straight from the tables (at
+	 * activation WooCommerce may not be loaded yet), 200 at a time.
+	 *
+	 * @return \Generator<int, array<string, mixed>>
+	 */
+	private static function kept_records(): \Generator {
+		global $wpdb;
+		$tables = array(
+			$wpdb->postmeta                  => 'meta_id',
+			$wpdb->prefix . 'wc_orders_meta' => 'id',
+		);
+		foreach ( $tables as $table => $id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a schema check, not cacheable.
+			if ( $table !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
+				continue;
+			}
+			for ( $offset = 0; ; $offset += 200 ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- runs once at install; the table and column names are ours.
+				$values = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$table} WHERE meta_key = %s ORDER BY {$id} LIMIT %d, 200", Documents::META, $offset ) );
+				foreach ( $values as $value ) {
+					$record = maybe_unserialize( $value );
+					if ( is_array( $record ) ) {
+						yield $record;
+					}
+				}
+				if ( count( $values ) < 200 ) {
+					break;
+				}
+			}
 		}
 	}
 

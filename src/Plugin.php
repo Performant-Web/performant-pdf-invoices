@@ -19,6 +19,11 @@ final class Plugin {
 	public const SETTINGS_OPTION = 'perfpdf_settings';
 
 	/**
+	 * Our Action Scheduler group.
+	 */
+	public const GROUP = 'perfpdf';
+
+	/**
 	 * Whether boot() has run.
 	 *
 	 * @var bool
@@ -139,6 +144,16 @@ final class Plugin {
 			Sequence::install();
 		} finally {
 			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Deactivation: unschedule our Action Scheduler actions (group `perfpdf`) and change nothing else; settings,
+	 * the sequence and documents stay for reactivation (STANDARDS §5.3).
+	 */
+	public static function deactivate(): void {
+		if ( function_exists( 'as_unschedule_all_actions' ) ) {
+			as_unschedule_all_actions( '', array(), self::GROUP );
 		}
 	}
 

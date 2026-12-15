@@ -75,6 +75,12 @@ No. Numbers are taken in sequence in a single step, so two orders invoiced at th
 
 No. None of the PDF code loads on your shop's pages or in the checkout request. It loads only in the request that makes or downloads a PDF.
 
+== Frequently Asked Questions ==
+
+= What does deleting the plugin remove? =
+
+Its settings, its numbering table, its temporary data and its scheduled tasks. Issued invoices stay on their orders, so if you install the plugin again the numbering continues where it stopped and no number is used twice. The stored PDF files stay too, unless you tick "Delete stored PDF files when the plugin is deleted" in the settings first. Invoices are accounting records: keep a copy before you tick it.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -99,3 +105,4 @@ No. None of the PDF code loads on your shop's pages or in the checkout request. 
 * Multisite: network-activating the plugin gives every site its invoice numbering table (on very large networks, a site gets it with its first invoice), and so does each site created afterwards. Each site numbers its invoices on its own.
 * PDF engine: a document's HTML printed as an A4 or US Letter PDF with the bundled Dompdf, with embedded fonts and no remote loading.
 * Front-end pages no longer load the plugin's settings code when another plugin saves a new option.
+* Uninstall: deleting the plugin removes its settings, numbering table, temporary data and scheduled tasks on every site. Issued invoices stay on their orders, and the numbering continues from them after a reinstall. A new setting, off by default, also deletes the stored PDF files.
