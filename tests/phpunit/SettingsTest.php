@@ -7,6 +7,7 @@
 
 namespace Performant\PdfInvoices\Tests;
 
+use Performant\PdfInvoices\Plugin;
 use Performant\PdfInvoices\Settings;
 use WP_UnitTestCase;
 
@@ -86,6 +87,10 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertNotNull( $autoload );
 		$this->assertNotContains( $autoload, wp_autoload_values_to_autoload() );
 		$this->assertArrayNotHasKey( Settings::OPTION, wp_load_alloptions( true ) );
+	}
+
+	public function test_the_plugin_names_the_same_option() {
+		$this->assertSame( Settings::OPTION, Plugin::SETTINGS_OPTION );
 	}
 
 	public function test_text_fields_are_sanitised() {

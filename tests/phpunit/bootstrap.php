@@ -55,5 +55,8 @@ require $perfpdf_tests_dir . '/includes/bootstrap.php';
 // Whether booting loaded the PDF libraries (SPEC Must never 6), recorded before any test makes a PDF.
 define( 'PERFPDF_TESTS_LIBRARIES_AT_BOOT', class_exists( 'Performant\\PdfInvoices\\Vendor\\Dompdf\\Dompdf', false ) || in_array( PERFPDF_DIR . '/vendor-prefixed/autoload.php', get_included_files(), true ) );
 
+// Whether booting loaded Settings.php: WooCommerce adds options during setup, so #108 shows here (SPEC §7).
+define( 'PERFPDF_TESTS_SETTINGS_AT_BOOT', class_exists( 'Performant\\PdfInvoices\\Settings', false ) );
+
 // get_plugin_data() for the header tests.
 require_once ABSPATH . 'wp-admin/includes/plugin.php';

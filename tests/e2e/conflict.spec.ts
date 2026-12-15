@@ -294,9 +294,9 @@ test.describe( 'Conflict suite: the common plugins active alongside ours', () =>
 			expect( files.filter( ( file ) => file.startsWith( 'vendor-prefixed/' ) ), 'Must never 6, PDF code on the front end' ).toEqual( [] );
 		} );
 
-		// #108: another plugin's add_option() on the front end runs our wp_default_autoload_value filter, which loads
-		// src/Settings.php. Not PDF code (the test above holds), but not on SPEC §7's front-end list either.
-		test.fixme( 'only the allowed classes of ours load (#108)', () => {
+		// #108: another plugin's add_option() on the front end runs our wp_default_autoload_value filter, which must
+		// not load src/Settings.php (SPEC §7's front-end list).
+		test( 'only the allowed classes of ours load', () => {
 			expect( files.length, 'the test above read the harness' ).toBeGreaterThan( 0 );
 			expect( files.filter( ( file ) => file.startsWith( 'src/' ) && ! FRONT_END_CLASSES.includes( file ) ), 'SPEC §7, a class not allowed on the front end' ).toEqual( [] );
 		} );

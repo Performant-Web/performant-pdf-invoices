@@ -13,6 +13,12 @@ namespace Performant\PdfInvoices;
 final class Plugin {
 
 	/**
+	 * The settings option, as Settings::OPTION. Named here so the autoload filter, which WordPress runs for every
+	 * option another plugin adds, never loads Settings.php on a front-end request (#108, SPEC §7).
+	 */
+	public const SETTINGS_OPTION = 'perfpdf_settings';
+
+	/**
 	 * Whether boot() has run.
 	 *
 	 * @var bool
@@ -30,8 +36,9 @@ final class Plugin {
 
 		self::maybe_upgrade();
 
-		// Applies only when our option is first added; it reads nothing.
-		add_filter( 'wp_default_autoload_value', array( Settings::class, 'autoload' ), 10, 2 );
+		// On every request, since the option may first be added from WP-CLI, REST or activation. WordPress runs it
+		// for every option added without an explicit autoload, so the callback lives on this class (#108).
+		add_filter( 'wp_default_autoload_value', array( self::class, 'settings_autoload' ), 10, 2 );
 
 		// On every request, since a gateway may refund from a webhook. Hooked by class name, so Refunds.php is
 		// loaded only when a refund is made, never on a front-end page load (SPEC §5.6).
@@ -54,6 +61,17 @@ final class Plugin {
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfpdf_loaded' );
+	}
+
+	/**
+	 * Keep our settings option out of autoload when it is first added (`wp_default_autoload_value`, WordPress 6.6+).
+	 *
+	 * @param bool|null $autoload The autoload value WordPress would use.
+	 * @param string    $option   The option being added.
+	 * @return bool|null
+	 */
+	public static function settings_autoload( $autoload, $option ) {
+		return self::SETTINGS_OPTION === $option ? false : $autoload;
 	}
 
 	/**
