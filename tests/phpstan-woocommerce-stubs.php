@@ -103,6 +103,17 @@ namespace {
 		public function get_edit_order_url() {}
 		/** @return int */
 		public function add_order_note( string $note, int $is_customer_note = 0, bool $added_by_user = false ) {}
+		/** @return string */
+		public function get_total( string $context = 'view' ) {}
+		/** @return float */
+		public function get_total_refunded() {}
+	}
+
+	class WC_Order_Refund {
+		/** @return int */
+		public function get_id() {}
+		/** @return string */
+		public function get_amount( string $context = 'view' ) {}
 	}
 
 	class WC_Countries {
@@ -152,7 +163,7 @@ namespace {
 
 	/**
 	 * @param mixed $order Order ID, post or object.
-	 * @return WC_Order|false
+	 * @return WC_Order|WC_Order_Refund|false
 	 */
 	function wc_get_order( $order = false ) {}
 

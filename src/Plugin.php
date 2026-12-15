@@ -33,6 +33,10 @@ final class Plugin {
 		// Applies only when our option is first added; it reads nothing.
 		add_filter( 'wp_default_autoload_value', array( Settings::class, 'autoload' ), 10, 2 );
 
+		// On every request, since a gateway may refund from a webhook. Hooked by class name, so Refunds.php is
+		// loaded only when a refund is made, never on a front-end page load (SPEC §5.6).
+		add_action( 'woocommerce_order_refunded', array( Refunds::class, 'mark' ), 10, 2 );
+
 		if ( is_admin() ) {
 			( new Admin\SettingsScreen() )->register();
 			( new Admin\OrderActions() )->register();
