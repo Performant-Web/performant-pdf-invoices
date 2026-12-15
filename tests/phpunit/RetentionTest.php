@@ -14,6 +14,7 @@ use Performant\PdfInvoices\Retention;
 use Performant\PdfInvoices\Sequence;
 use Performant\PdfInvoices\Settings;
 use Performant\PdfInvoices\Storage;
+use ReflectionProperty;
 use WP_UnitTestCase;
 
 /**
@@ -53,6 +54,11 @@ class RetentionTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'WooCommerce is not installed in this test environment.' );
 		}
 		$this->remove_dir( Storage::base_dir() );
+		// The once-per-request guard is static; each test is its own "request", so an order ID the database
+		// reuses after a rollback is handled again.
+		$handled = new ReflectionProperty( Retention::class, 'handled' );
+		$handled->setAccessible( true );
+		$handled->setValue( null, array() );
 		Retention::register();
 		$this->capture_log();
 	}
