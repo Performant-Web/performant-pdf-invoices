@@ -10,6 +10,9 @@
 #                        query budget (wp profile), Plugin Check on the
 #                        distributable, every Playwright spec
 #   bin/check --base REF compare against REF instead of origin/main
+#   PERFPDF_CONFLICT=1 bin/check --full
+#                        adds the conflict suite (tests/e2e/conflict.spec.ts:
+#                        seven common plugins installed alongside; ~4 minutes)
 #
 # Both end with the debug.log check: no notice, warning or deprecation from our
 # files, and no fatal error, written during the run. Prints one line per check
@@ -199,7 +202,7 @@ check_e2e() {
 	fi
 	step playwright playwright.log "rm -rf /tmp/perfcron-e2e && mkdir -p /tmp/perfcron-e2e && chown www-data /tmp/perfcron-e2e &&
 		runuser -u www-data -- env HOME=/tmp/perfcron-e2e WP_ARTIFACTS_PATH=/tmp/perfcron-e2e \
-			WP_BASE_URL=\"\$(runuser -u www-data -- wp option get home)\" PERFPDF_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
+			WP_BASE_URL=\"\$(runuser -u www-data -- wp option get home)\" PERFPDF_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium PERFPDF_CONFLICT=\"${PERFPDF_CONFLICT:-}\" \
 			node_modules/.bin/playwright test --reporter=list $specs"
 	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g')"
 	if [ "$STATUS" = 0 ]; then

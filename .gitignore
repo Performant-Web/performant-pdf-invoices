@@ -10,3 +10,4 @@
 .phpunit.cache/
 /.dev.state
 /.check-logs/
+/tests/e2e/.conflict-plugins/
