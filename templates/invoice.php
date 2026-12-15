@@ -26,7 +26,7 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 <title><?php echo esc_html( __( 'Invoice', 'performant-pdf-invoices' ) . ' ' . $doc['document']['number'] ); ?></title>
 <style>
 	@page { margin: 18mm 16mm; }
-	body { font-family: "DejaVu Sans", sans-serif; font-size: 10pt; color: #222222; line-height: 1.4; margin: 0; }
+	body { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 10pt; color: #222222; line-height: 1.4; margin: 0; }
 	table { width: 100%; border-collapse: collapse; }
 	th, td { vertical-align: top; text-align: left; padding: 0; }
 	[dir="rtl"] th, [dir="rtl"] td { text-align: right; }

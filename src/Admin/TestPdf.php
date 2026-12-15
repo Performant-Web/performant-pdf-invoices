@@ -99,7 +99,7 @@ final class TestPdf {
 
 		$doc = Sample::document();
 		try {
-			$pdf = Pdf::render( Template::html( $doc ), Storage::paper( $doc ) );
+			$pdf = Pdf::render( Template::html( $doc ), Storage::paper( $doc ), (int) ( $doc['order']['id'] ?? 0 ) );
 		} catch ( PdfFailed $e ) {
 			set_transient( self::transient(), $e->getMessage(), MINUTE_IN_SECONDS );
 			return array(

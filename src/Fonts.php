@@ -10,9 +10,9 @@ namespace Performant\PdfInvoices;
 use Performant\PdfInvoices\Vendor\FontLib\Font;
 
 /**
- * Reads the character maps of the fonts the PDF uses with the bundled php-font-lib and checks a sample string per
- * script against them. Called only when the Status tab renders, so the libraries load in that admin request only
- * (Must never 6).
+ * The fonts the PDF prints with, their fallback order, and which characters they lack: reads the fonts' character maps
+ * with the bundled php-font-lib. Called only when the Status tab renders or a PDF is made, so the libraries never load
+ * on a front-end page (Must never 6).
  */
 final class Fonts {
 
@@ -31,20 +31,53 @@ final class Fonts {
 	);
 
 	/**
-	 * The code points the fonts map, merged, once per request.
+	 * Each font's code points, by file, once per request.
 	 *
-	 * @var array<int, true>|null
+	 * @var array<string, array<int, true>>
 	 */
-	private static ?array $map = null;
+	private static array $maps = array();
 
 	/**
-	 * The font files the PDF prints with: DejaVu Sans, regular and bold (the default template's font).
+	 * The templates' font-family list, in fallback order: Dompdf picks, per character, the first that has it.
+	 */
+	public const FAMILIES = array( 'DejaVu Sans', 'Droid Sans Fallback' );
+
+	/**
+	 * The font files the PDF prints with: DejaVu Sans, regular and bold (Dompdf's own), then Droid Sans Fallback.
 	 *
 	 * @return list<string> Absolute paths.
 	 */
 	public static function files(): array {
 		$dir = PERFPDF_DIR . '/vendor-prefixed/dompdf/dompdf/lib/fonts/';
-		return array( $dir . 'DejaVuSans.ttf', $dir . 'DejaVuSans-Bold.ttf' );
+		return array( $dir . 'DejaVuSans.ttf', $dir . 'DejaVuSans-Bold.ttf', self::dir() . '/DroidSansFallback.ttf' );
+	}
+
+	/**
+	 * The folder of the bundled fonts, Dompdf's font directory: its installed-fonts.json registers the fallback family
+	 * for every weight and style (the font has one, and a bold CJK name still needs glyphs), so nothing is written at
+	 * render time.
+	 */
+	public static function dir(): string {
+		return PERFPDF_DIR . '/assets/fonts';
+	}
+
+	/**
+	 * The code points in a text that no font in the list has (white space and control characters aside), in the
+	 * order they first appear.
+	 *
+	 * @param string $text UTF-8 text.
+	 * @return list<int>
+	 */
+	public static function missing( string $text ): array {
+		$points = self::code_points( $text );
+		// Font by font, so a document DejaVu Sans covers never loads the fallback font's large map.
+		foreach ( self::files() as $file ) {
+			if ( array() === $points ) {
+				break;
+			}
+			$points = array_diff_key( $points, self::font_map( $file ) );
+		}
+		return array_keys( $points );
 	}
 
 	/**
@@ -94,7 +127,7 @@ final class Fonts {
 	private static function code_points( string $text ): array {
 		$points = array();
 		foreach ( (array) preg_split( '//u', $text, -1, PREG_SPLIT_NO_EMPTY ) as $char ) {
-			if ( ! preg_match( '/\s/u', (string) $char ) ) {
+			if ( ! preg_match( '/[\s\p{Cc}]/u', (string) $char ) ) {
 				$points[ self::code_point( (string) $char ) ] = true;
 			}
 		}
@@ -117,20 +150,28 @@ final class Fonts {
 	 * @return array<int, true>
 	 */
 	private static function map(): array {
-		if ( null !== self::$map ) {
-			return self::$map;
+		$map = array();
+		foreach ( self::files() as $file ) {
+			$map += self::font_map( $file );
+		}
+		return $map;
+	}
+
+	/**
+	 * The code points one font maps to a glyph, read once per request.
+	 *
+	 * @param string $file Absolute path to the font.
+	 * @return array<int, true>
+	 */
+	private static function font_map( string $file ): array {
+		if ( isset( self::$maps[ $file ] ) ) {
+			return self::$maps[ $file ];
 		}
 		require_once PERFPDF_DIR . '/vendor-prefixed/autoload.php';
 
-		$map = array();
-		foreach ( self::files() as $file ) {
-			if ( ! is_readable( $file ) ) {
-				continue;
-			}
-			$font = Font::load( $file );
-			if ( ! $font ) {
-				continue;
-			}
+		$map  = array();
+		$font = is_readable( $file ) ? Font::load( $file ) : null;
+		if ( $font ) {
 			foreach ( (array) $font->getUnicodeCharMap() as $point => $glyph ) {
 				if ( $glyph > 0 ) {
 					$map[ (int) $point ] = true;
@@ -138,7 +179,7 @@ final class Fonts {
 			}
 			$font->close();
 		}
-		self::$map = $map;
+		self::$maps[ $file ] = $map;
 		return $map;
 	}
 }

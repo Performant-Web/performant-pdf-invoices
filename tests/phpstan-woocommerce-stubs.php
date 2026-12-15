@@ -177,6 +177,13 @@ namespace {
 		 * @return void
 		 */
 		public function error( $message, $context = array() );
+
+		/**
+		 * @param string               $message Message.
+		 * @param array<string, mixed> $context Context, with 'source'.
+		 * @return void
+		 */
+		public function warning( $message, $context = array() );
 	}
 
 	/** @return WC_Logger_Interface */

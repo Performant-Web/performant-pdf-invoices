@@ -75,6 +75,11 @@ No. Numbers are taken in sequence in a single step, so two orders invoiced at th
 
 No. None of the PDF code loads on your shop's pages or in the checkout request. It loads only in the request that makes or downloads a PDF.
 
+== Credits ==
+
+* DejaVu Sans (bundled with Dompdf): Bitstream Vera licence and public domain changes, https://dejavu-fonts.github.io/License.html
+* Droid Sans Fallback, © 2005–2008 The Android Open Source Project: Apache License 2.0, in `assets/fonts/DroidSansFallback-LICENSE.txt`.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -98,3 +103,4 @@ No. None of the PDF code loads on your shop's pages or in the checkout request. 
 * Multisite: network-activating the plugin gives every site its invoice numbering table (on very large networks, a site gets it with its first invoice), and so does each site created afterwards. Each site numbers its invoices on its own.
 * PDF engine: a document's HTML printed as an A4 or US Letter PDF with the bundled Dompdf, with embedded fonts and no remote loading.
 * Front-end pages no longer load the plugin's settings code when another plugin saves a new option.
+* Every script prints: Hebrew and Arabic read right to left, with Arabic letters joined and table columns mirrored when your store's language is written right to left; Chinese, Japanese and Korean print with the bundled Droid Sans Fallback font. A character no bundled font has is written to the WooCommerce log (WooCommerce → Status → Logs, source performant-pdf-invoices), and the PDF is still printed.
