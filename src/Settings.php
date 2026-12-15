@@ -122,17 +122,6 @@ final class Settings {
 	}
 
 	/**
-	 * Keep our option out of autoload when it is first added (`wp_default_autoload_value`, WordPress 6.6+).
-	 *
-	 * @param bool|null $autoload The autoload value WordPress would use.
-	 * @param string    $option   The option being added.
-	 * @return bool|null
-	 */
-	public static function autoload( $autoload, $option ) {
-		return self::OPTION === $option ? false : $autoload;
-	}
-
-	/**
 	 * Only known statuses, each once.
 	 *
 	 * @param mixed $statuses Submitted statuses.

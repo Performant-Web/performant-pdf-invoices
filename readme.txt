@@ -34,3 +34,4 @@ Performant PDF Invoices for WooCommerce is in development and not yet released.
 * Refunds: when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded" on the Status tab and in the order's "PDF documents" box, with an order note. The issued invoice, its number and its PDF stay exactly as issued.
 * Multisite: network-activating the plugin gives every site its invoice numbering table (on very large networks, a site gets it with its first invoice), and so does each site created afterwards. Each site numbers its invoices on its own.
 * PDF engine: a document's HTML printed as an A4 or US Letter PDF with the bundled Dompdf, with embedded fonts and no remote loading.
+* Front-end pages no longer load the plugin's settings code when another plugin saves a new option.

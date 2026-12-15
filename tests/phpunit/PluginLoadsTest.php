@@ -8,6 +8,7 @@
 namespace Performant\PdfInvoices\Tests;
 
 use Performant\PdfInvoices\Plugin;
+use Performant\PdfInvoices\Settings;
 use WP_UnitTestCase;
 
 /**
@@ -34,5 +35,42 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	public function test_boot_runs_once() {
 		Plugin::boot();
 		$this->assertSame( 1, did_action( 'perfpdf_loaded' ) );
+	}
+
+	/**
+	 * #108: WordPress runs wp_default_autoload_value for any option added without an explicit autoload, so
+	 * another plugin's add_option() on a front-end request must not load Settings.php to answer it.
+	 */
+	public function test_another_plugins_option_does_not_load_settings() {
+		$this->assertFalse( is_admin() );
+		$this->assertFalse( PERFPDF_TESTS_SETTINGS_AT_BOOT, 'Booting (and WooCommerce adding its options) loaded Settings.php' );
+		$loaded_before = class_exists( Settings::class, false );
+
+		add_option( 'some_other_option', 'x' );
+
+		if ( ! $loaded_before ) {
+			$this->assertFalse( class_exists( Settings::class, false ) );
+		}
+		// The other option keeps the autoload value WordPress would give it without our filter.
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the autoload column has no API.
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", 'some_other_option' ) );
+		remove_filter( 'wp_default_autoload_value', array( Plugin::class, 'settings_autoload' ) );
+		$this->assertSame( wp_determine_option_autoload_value( 'some_other_option', 'x', 'x', null ), $autoload );
+		$this->assertSame( 'x', Plugin::settings_autoload( 'x', 'some_other_option' ) );
+		$this->assertNull( Plugin::settings_autoload( null, 'some_other_option' ) );
+		$this->assertFalse( Plugin::settings_autoload( null, Plugin::SETTINGS_OPTION ) );
+	}
+
+	public function test_the_autoload_filter_names_no_class_but_plugin() {
+		global $wp_filter;
+		foreach ( $wp_filter['wp_default_autoload_value']->callbacks as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$function = $callback['function'];
+				if ( is_array( $function ) && is_string( $function[0] ) && str_starts_with( $function[0], 'Performant\\PdfInvoices\\' ) ) {
+					$this->assertSame( array( Plugin::class, 'settings_autoload' ), $function );
+				}
+			}
+		}
 	}
 }

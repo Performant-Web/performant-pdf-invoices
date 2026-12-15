@@ -52,7 +52,7 @@ test.describe( 'Org pain suite: autoload', () => {
 		expect( total( after ) - total( before ), `autoloaded bytes added; changed options:\n${ grown.join( '\n' ) }` ).toBeLessThanOrEqual( BUDGET );
 
 		// "off" or "no" when saved with autoload off, "auto-off" when WordPress 6.6+ chose it through
-		// wp_default_autoload_value (Settings::autoload): none of them is in wp_autoload_values_to_autoload().
+		// wp_default_autoload_value (Plugin::settings_autoload): none of them is in wp_autoload_values_to_autoload().
 		const [ autoload, loads ] = JSON.parse(
 			wp( 'eval', 'global $wpdb; $value = $wpdb->get_var( "SELECT autoload FROM {$wpdb->options} WHERE option_name = \'perfpdf_settings\'" ); echo wp_json_encode( array( $value, in_array( $value, wp_autoload_values_to_autoload(), true ) ) );' )
 		) as [ string | null, boolean ];
