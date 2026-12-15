@@ -11,7 +11,69 @@ PDF invoices and packing slips for WooCommerce that don't break on update: issue
 
 == Description ==
 
-Performant PDF Invoices for WooCommerce is in development and not yet released.
+Performant PDF Invoices gives your WooCommerce orders a proper PDF invoice: numbered in sequence, dated when it is issued, and never changed afterwards. Everything below is in the free plugin.
+
+= What it does =
+
+* **Create PDF invoice:** an action on the order screen gives the order its invoice number and date, and keeps a saved copy of the order's details as they were at that moment. The result is noted on the order.
+* **Gap-free numbering:** every invoice takes the next number, even when many orders are invoiced at once. A failed attempt takes no number, and no number is ever used twice. You choose the prefix, suffix, padding, starting number and a yearly reset.
+* **Your shop's details:** name, address, tax ID, logo, accent colour and footer text, set once under WooCommerce → PDF Invoices.
+* **Prices as your customers saw them:** amounts printed with the order's currency symbol and number format, as they were when the invoice was issued.
+* **Downloads:** shop staff download the invoice from a "PDF documents" box on the order screen. Customers get an "Invoice" button in My Account → Orders and a link on the order's page. Each link is signed for the person it was made for.
+* **Storage:** keep each issued PDF as a file in a protected uploads folder (the default), or keep no files and print the PDF from the saved copy each time it is downloaded. In both cases the invoice reads the same every time.
+* **Refunds:** when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded". The invoice itself, its number and its PDF stay exactly as issued.
+* **Paper:** US Letter for stores based in the US, Canada, Mexico and the Philippines, A4 elsewhere.
+* **Fonts:** the bundled fonts are embedded in every PDF and print Latin, Greek and Cyrillic text. The Status tab's Fonts table shows which scripts your PDF can print.
+* **Status tab:** every issued invoice, newest first, with checks that tell you when something stops or degrades your PDFs, each with its cause and how to fix it. A "Print a test PDF" button shows your settings and template on a sample invoice without taking a number.
+* **Theme templates:** copy the invoice template to `woocommerce/pdf/` in your theme to change it. The Status tab tells you when your copy is older than the plugin's template.
+* **Support details:** Copy diagnostics on the Support tab, and a section in Tools → Site Health → Info, list your versions, settings and any problems, without customer data, to paste into a support request.
+* **Multisite:** each site numbers its own invoices.
+
+= Our promises =
+
+* An issued invoice never changes. Its number, date and contents stay as they were on the day it was issued, whatever happens to the order later.
+* No gaps in invoice numbers, and no number used twice.
+* No PDF code on your shop's pages or in checkout. The plugin's PDF code loads only when a PDF is made, so it never slows checkout or holds up an order email.
+* Template overrides in your theme keep working across updates, and the Status tab warns you when one needs a look.
+
+= What your invoice covers =
+
+Each invoice holds:
+
+* a sequential invoice number and the issue date;
+* the order number, order date and payment method;
+* your shop's name, address and tax ID;
+* the customer's billing details, and the shipping address when there is one;
+* the line items, with quantity, price and total;
+* the order's totals, including shipping, discounts and tax.
+
+The plugin produces a complete, sequential invoice that does not change once issued. It does not claim that the invoice meets the rules of any country. Check your country's rules with your accountant.
+
+= External services =
+
+None. The plugin makes no outside connections: no telemetry, no remote fonts or images, and nothing about your shop or your customers leaves your site.
+
+== Frequently Asked Questions ==
+
+= Does the invoice meet my country's legal requirements? =
+
+The plugin gives you a complete invoice with a sequential number, an issue date, your details and your tax ID, the customer's details, the line items and the tax totals, and it never changes once issued. It does not claim compliance with any country's rules, because those vary and change. Check your country's rules with your accountant.
+
+= What happens to an invoice when I edit the order afterwards? =
+
+Nothing. The invoice was made from a copy of the order's details saved when it was issued, so editing the order later does not change the invoice or its PDF.
+
+= What happens to an invoice when I refund the order? =
+
+The invoice stays as issued. The Status tab and the order's "PDF documents" box mark it "Refunded" or "Partly refunded", and a note is added to the order.
+
+= Can an invoice number be skipped or used twice? =
+
+No. Numbers are taken in sequence in a single step, so two orders invoiced at the same moment get different numbers. If issuing fails, no number is taken.
+
+= Does the plugin slow down my shop or checkout? =
+
+No. None of the PDF code loads on your shop's pages or in the checkout request. It loads only in the request that makes or downloads a PDF.
 
 == Changelog ==
 
