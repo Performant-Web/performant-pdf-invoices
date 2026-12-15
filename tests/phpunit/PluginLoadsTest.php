@@ -8,6 +8,7 @@
 namespace Performant\PdfInvoices\Tests;
 
 use Performant\PdfInvoices\Plugin;
+use Performant\PdfInvoices\Requirements;
 use Performant\PdfInvoices\Settings;
 use WP_UnitTestCase;
 
@@ -35,6 +36,26 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	public function test_boot_runs_once() {
 		Plugin::boot();
 		$this->assertSame( 1, did_action( 'perfpdf_loaded' ) );
+	}
+
+	/**
+	 * SPEC §8, Must never 6 (#112): on a front-end request (not admin, not cron), booting the plugin from its
+	 * plugins_loaded callback runs no query.
+	 */
+	public function test_boot_on_a_front_end_request_runs_no_query() {
+		global $wpdb;
+		$this->assertFalse( is_admin() );
+		$this->assertFalse( wp_doing_cron() );
+		$booted = new \ReflectionProperty( Plugin::class, 'booted' );
+		$booted->setAccessible( true );
+		$booted->setValue( null, false );
+
+		$before = $wpdb->num_queries;
+		Requirements::boot();
+		$after = $wpdb->num_queries;
+
+		$this->assertTrue( $booted->getValue() );
+		$this->assertSame( 0, $after - $before );
 	}
 
 	/**

@@ -218,6 +218,12 @@ check_e2e() {
 # load, taking the lower count. Our plugin is re-activated however it ends.
 # A profile run that crashes, prints no rows or counts 0 queries fails the
 # step (#11): a crash once counted as 0 and passed without measuring.
+# Jetpack's connection package (bundled in WooCommerce) sets an autoloaded
+# flag whenever active_plugins changes, and the next POST (a wp-cron loopback,
+# say) clears it; until then a load reads it from alloptions, afterwards it
+# costs a query. Deactivating always set it just before the inactive count, so
+# the active count was one higher whichever plugin was toggled (#112). It is
+# cleared before each state is measured, as frontend-zero.spec.ts does.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -247,10 +253,13 @@ check_budget() {
 		}
 		lower() { local a b; a=$(queries) || return 1; b=$(queries) || return 1; [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
+		flag() { w transient delete jetpack_connection_active_plugins_refresh --quiet >/dev/null 2>&1 || true; }
 		trap "w plugin activate performant-pdf-invoices $net --quiet" EXIT
+		flag
 		queries >/dev/null || exit 1
 		on=$(lower) || exit 1
 		w plugin deactivate performant-pdf-invoices $net --quiet
+		flag
 		queries >/dev/null || exit 1
 		off=$(lower) || exit 1
 		echo "front-end queries: active $on, inactive $off"
