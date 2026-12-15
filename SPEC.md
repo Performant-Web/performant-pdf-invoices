@@ -35,7 +35,7 @@ The leader (PDF Invoices & Packing Slips, 300k+, 5.0★) is excellent and well m
 
 ## 6. Scope
 **Free (v0.1):**
-- **F1 Documents:** invoice and packing slip PDFs, generated when an order reaches configurable statuses (default: invoice on processing/completed, packing slip on processing), attached to the matching WooCommerce emails, downloadable from the order screen and the customer's My Account order page.
+- **F1 Documents:** invoice and packing slip PDFs, generated when an order reaches configurable statuses (default: invoice on processing/completed, packing slip on processing), attached to the matching WooCommerce emails, downloadable from the order screen, and the invoice also from the customer's My Account order page.
 - **F2 Numbering:** sequential, gap-free, with a format (prefix, padding, yearly reset) and a starting number; the invoice date and number are fixed at issue time.
 - **F3 Templates:** one clean default template; basic styling free: store logo, colours, address, footer text, tax ID; theme overrides in `woocommerce/pdf/` with versioned variables; currency symbols and locale number formats by default (P1). Custom branding and more templates are Pro (decision 3).
 - **F7 Storage (a setting, decision 5):** keep the issued PDF file (default), or keep no files and store an issue-time snapshot of the order data, regenerating on demand from the snapshot, never from live order data. Immutability (Must never 1) holds either way.
