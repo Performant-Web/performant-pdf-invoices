@@ -61,7 +61,15 @@ final class Documents {
 			return new \WP_Error( 'perfpdf_busy', __( 'another request is issuing this invoice. Try again in a moment.', 'performant-pdf-invoices' ) );
 		}
 		try {
-			return self::issue_locked( $order, $data, $issued, $settings );
+			$result = self::issue_locked( $order, $data, $issued, $settings );
+			if ( is_wp_error( $result ) && 'perfpdf_no_number' === $result->get_error_code() ) {
+				// Last resort, after the rollback: a site of a network can lack its table (a large network,
+				// or a site from before activation). Only after the failure, so a normal request runs no
+				// extra query. install(), not maybe_install(): the version option may outlive a dropped table.
+				Sequence::install();
+				$result = self::issue_locked( $order, $data, $issued, $settings );
+			}
+			return $result;
 		} finally {
 			self::unlock( $lock );
 		}
