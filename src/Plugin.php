@@ -37,6 +37,7 @@ final class Plugin {
 			( new Admin\SettingsScreen() )->register();
 			( new Admin\OrderActions() )->register();
 			( new Admin\OrderBox() )->register();
+			( new Admin\TestPdf() )->register();
 			// admin-post.php is an admin request, so the route is never hooked on a front-end page load.
 			( new Download() )->register();
 		} else {

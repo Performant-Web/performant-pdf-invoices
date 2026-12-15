@@ -73,7 +73,8 @@ class StatusScreenTest extends WP_UnitTestCase {
 		$html = $this->render();
 
 		$this->assertStringContainsString( '<caption>Issued invoices</caption>', $html );
-		$this->assertSame( 5, substr_count( $html, '<th scope="col">' ) );
+		$this->assertSame( 1, preg_match( '#<table class="wp-list-table[^"]*perfpdf-status">.*?</table>#s', $html, $list ) );
+		$this->assertSame( 5, substr_count( $list[0], '<th scope="col">' ) );
 		$rows = $this->rows( $html );
 		$this->assertCount( 3, $rows );
 		foreach ( array( $newest, $middle, $oldest ) as $i => $order ) {
@@ -143,7 +144,7 @@ class StatusScreenTest extends WP_UnitTestCase {
 		$this->order( 'Not Issued', '-1 day' );
 		$html = $this->render();
 		$this->assertStringContainsString( 'No invoices yet. An invoice is created when an order reaches a status you chose in Settings', $html );
-		$this->assertStringNotContainsString( '<table', $html );
+		$this->assertStringNotContainsString( 'perfpdf-status', $html );
 	}
 
 	public function test_works_with_hpos_off() {
@@ -166,14 +167,33 @@ class StatusScreenTest extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_rendering_loads_no_pdf_code() {
+	public function test_the_status_tab_lists_its_rows_in_a_fresh_process() {
 		global $wpdb;
 		$this->issued( 'Erika Mustermann', '-1 day' );
 		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the worker has its own connection.
 
-		// A fresh process, since other tests in this run load the PDF libraries.
+		// The Fonts table may load the bundled font library here: this tab only (#28).
+		$out = $this->worker( 'status' );
+		$this->assertStringContainsString( "ROWS 1\n", $out );
+	}
+
+	public function test_the_settings_tab_loads_no_pdf_code() {
+		// SPEC Must never 6: only the Status tab (the Fonts table) and a print load the libraries.
+		$out = $this->worker( 'settings' );
+		$this->assertStringContainsString( "FORM 1\n", $out );
+		$this->assertStringContainsString( "VENDOR no\n", $out );
+	}
+
+	/**
+	 * Render a tab in a fresh PHP process, since other tests in this run load the PDF libraries.
+	 *
+	 * @param string $tab status or settings.
+	 * @return string The worker's output.
+	 */
+	private function worker( string $tab ): string {
+		global $wpdb;
 		$config = ( getenv( 'WP_TESTS_DIR' ) ? getenv( 'WP_TESTS_DIR' ) : '/wordpress-phpunit' ) . '/wp-tests-config.php';
-		$cmd    = array( PHP_BINARY, __DIR__ . '/fixtures/status-worker.php', $config, $wpdb->prefix );
+		$cmd    = array( PHP_BINARY, __DIR__ . '/fixtures/status-worker.php', $config, $wpdb->prefix, $tab );
 		$pipes  = array();
 		$io     = array(
 			1 => array( 'pipe', 'w' ),
@@ -184,9 +204,21 @@ class StatusScreenTest extends WP_UnitTestCase {
 		$out = (string) stream_get_contents( $pipes[1] );
 		$err = (string) stream_get_contents( $pipes[2] );
 		$this->assertSame( 0, proc_close( $proc ), $err . $out );
+		return $out . $err;
+	}
 
-		$this->assertStringContainsString( "ROWS 1\n", $out, $err . $out );
-		$this->assertStringContainsString( "VENDOR no\n", $out, $err . $out );
+	public function test_the_tab_shows_the_test_pdf_button_and_the_fonts_table() {
+		$html = $this->render();
+
+		$this->assertMatchesRegularExpression( '#<form method="post" action="[^"]*admin-post\.php" target="_blank">#', $html );
+		$this->assertStringContainsString( 'name="action" value="perfpdf_test_pdf"', $html );
+		$this->assertStringContainsString( 'name="_wpnonce"', $html );
+		$this->assertStringContainsString( '<button type="submit" class="button" id="perfpdf-test-pdf">Print a test PDF</button>', $html );
+		$this->assertSame( 1, preg_match( '#<table class="widefat striped perfpdf-fonts">.*?</table>#s', $html, $table ) );
+		foreach ( array( 'Latin', 'Greek', 'Cyrillic', 'Hebrew', 'Arabic', 'Chinese', 'Japanese', 'Korean' ) as $script ) {
+			$this->assertMatchesRegularExpression( '#<tr><th scope="row">' . $script . '</th><td>[^<]+</td><td>(Covered|Missing \d+ of \d+ characters)</td></tr>#', $table[0] );
+		}
+		$this->assertStringContainsString( 'Covered means the fonts have the characters.', $html );
 	}
 
 	public function test_the_tabs_mark_the_open_one() {

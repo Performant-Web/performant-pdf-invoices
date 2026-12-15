@@ -9,11 +9,13 @@ namespace Performant\PdfInvoices\Admin;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\PdfInvoices\Documents;
+use Performant\PdfInvoices\Fonts;
 
 /**
- * Lists the orders that have an invoice record, from the record itself (the issue-time snapshot), never from
- * the live order. Reads order meta only, through WooCommerce's own query classes (HPOS on or off); it loads
- * no PDF code. Rendered by SettingsScreen, which checks the capability.
+ * The checks, the test PDF button, the fonts' coverage, then the orders that have an invoice record, from the record
+ * itself (the issue-time snapshot), never from the live order. Reads order meta only, through WooCommerce's own
+ * query classes (HPOS on or off). Only the Fonts table loads the bundled font library, on this tab alone.
+ * Rendered by SettingsScreen, which checks the capability.
  */
 final class StatusScreen {
 
@@ -27,7 +29,11 @@ final class StatusScreen {
 	 * @param int $page The page, from 1.
 	 */
 	public function render( int $page ): void {
+		TestPdf::notice();
 		( new StatusChecks() )->render();
+		TestPdf::render();
+		$this->fonts();
+		echo '<h2>' . esc_html__( 'Issued invoices', 'performant-pdf-invoices' ) . '</h2>';
 		$result = wc_get_orders( self::query( max( 1, $page ) ) );
 
 		if ( empty( $result->orders ) ) {
@@ -46,6 +52,34 @@ final class StatusScreen {
 		echo '</tbody></table>';
 
 		$this->pagination( max( 1, $page ), (int) $result->max_num_pages );
+	}
+
+	/**
+	 * The Fonts table: one row per script, with a sample and whether the PDF's fonts have its characters.
+	 */
+	private function fonts(): void {
+		$coverage = Fonts::coverage();
+		echo '<h2>' . esc_html__( 'Fonts', 'performant-pdf-invoices' ) . '</h2>';
+		echo '<table class="widefat striped perfpdf-fonts"><caption class="screen-reader-text">' . esc_html__( 'Fonts', 'performant-pdf-invoices' ) . '</caption><thead><tr>';
+		foreach ( array( __( 'Script', 'performant-pdf-invoices' ), __( 'Sample', 'performant-pdf-invoices' ), __( 'Result', 'performant-pdf-invoices' ) ) as $column ) {
+			echo '<th scope="col">' . esc_html( $column ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		foreach ( Fonts::labels() as $script => $label ) {
+			$row    = $coverage[ $script ];
+			$result = 0 === $row['missing']
+				? __( 'Covered', 'performant-pdf-invoices' )
+				/* translators: 1: characters the fonts lack, 2: characters in the sample. */
+				: sprintf( __( 'Missing %1$d of %2$d characters', 'performant-pdf-invoices' ), $row['missing'], $row['total'] );
+			printf(
+				'<tr><th scope="row">%s</th><td>%s</td><td>%s</td></tr>',
+				esc_html( $label ),
+				esc_html( $row['sample'] ),
+				esc_html( $result )
+			);
+		}
+		echo '</tbody></table>';
+		echo '<p class="description">' . esc_html__( 'Covered means the fonts have the characters. Right-to-left layout and joined Arabic letters are checked in the test PDF.', 'performant-pdf-invoices' ) . '</p>';
 	}
 
 	/**
