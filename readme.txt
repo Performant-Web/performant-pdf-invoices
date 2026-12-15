@@ -75,6 +75,26 @@ No. Numbers are taken in sequence in a single step, so two orders invoiced at th
 
 No. None of the PDF code loads on your shop's pages or in the checkout request. It loads only in the request that makes or downloads a PDF.
 
+= Letters show as boxes (□) in my invoice PDF =
+
+The PDF prints with its bundled fonts, which are embedded in every PDF and cover Latin, Greek and Cyrillic text. A box means those fonts have no character for that letter: the Fonts table on WooCommerce → PDF Invoices → Status says "Covered" for each script they can print, or "Missing <n> of <m> characters". Use "Print a test PDF" on the same tab to see your settings and template on a sample invoice.
+
+= "Allowed memory size of … bytes exhausted" when printing a large order =
+
+PHP ran out of memory while making the PDF. The plugin already raises the memory limit while it prints, to WordPress's own limit for heavy work (developers can change it with the `perfpdf_memory_limit` filter); if the error remains, ask your host to raise PHP's memory_limit. The Support tab's Copy diagnostics shows your current PHP memory limit.
+
+= My theme's invoice template stopped working after an update =
+
+A theme's own copy of the template lives in `woocommerce/pdf/` and declares the template version it was written for, `@version 1` today. The Checks on the Status tab warn when your copy "was written for template version <n>" older than the plugin's, or "declares no @version", and say what to compare it with. Variables that are ever deprecated keep working for two major versions.
+
+= "PDF invoice not created: …" =
+
+This order note means "Create PDF invoice" failed, and the rest of the note says why. Nothing was issued and no invoice number was taken, so fix the cause and run "Create PDF invoice" again from the order screen.
+
+= "PHP’s mbstring extension is missing, so PDFs can’t be printed." =
+
+The PDF engine needs PHP's mbstring and dom extensions, and the Checks on the Status tab show this message (or the same one for dom) when one is missing. Ask your host to enable the extension; the check passes once it is on.
+
 = For developers: how do I change the invoice or packing slip template? =
 
 Copy `templates/invoice.php` or `templates/packing-slip.php` from the plugin to `woocommerce/pdf/invoice.php` or `woocommerce/pdf/packing-slip.php` in your child theme (or theme), and edit the copy. The child theme's copy wins over the parent theme's, and the theme's over the plugin's.
@@ -138,3 +158,4 @@ Filters:
 * PDF engine: a document's HTML printed as an A4 or US Letter PDF with the bundled Dompdf, with embedded fonts and no remote loading.
 * Front-end pages no longer load the plugin's settings code when another plugin saves a new option.
 * Developer FAQ: how to override the invoice and packing slip templates from a theme, the version-1 keys of each, and the four filters.
+* FAQ: entries titled with the messages people search: letters shown as boxes, "Allowed memory size … exhausted", theme templates after an update, "PDF invoice not created: …" and the missing mbstring or dom extension.
