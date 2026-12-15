@@ -43,6 +43,7 @@ final class Plugin {
 		// On every request, since a gateway may refund from a webhook. Hooked by class name, so Refunds.php is
 		// loaded only when a refund is made, never on a front-end page load (SPEC §5.6).
 		add_action( 'woocommerce_order_refunded', array( Refunds::class, 'mark' ), 10, 2 );
+		add_action( 'woocommerce_refund_deleted', array( Refunds::class, 'unmark' ), 10, 2 );
 
 		// Orders are deleted from the admin screens and by WooCommerce's cron, never on a front-end page load (#66).
 		if ( is_admin() || wp_doing_cron() ) {
