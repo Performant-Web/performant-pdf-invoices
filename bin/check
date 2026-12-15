@@ -247,6 +247,13 @@ check_e2e() {
 # costs a query. Deactivating always set it just before the inactive count, so
 # the active count was one higher whichever plugin was toggled (#112). It is
 # cleared before each state is measured, as frontend-zero.spec.ts does.
+#
+# Both states are measured with the same Action Scheduler state (#98): its
+# deactivate_plugin hook deletes action_scheduler_migration_status, and until a
+# cron run puts it back, every request makes ~7 more queries (the migration
+# check), which would land on whichever state happened to be cold. So the
+# value the site had is written back after the toggle and at the end; when
+# the site has no such option, nothing is written.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -276,12 +283,15 @@ check_budget() {
 		}
 		lower() { local a b; a=$(queries) || return 1; b=$(queries) || return 1; [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
+		as=$(w option get action_scheduler_migration_status 2>/dev/null || true)
+		hold_as() { [ -z "$as" ] || w option update action_scheduler_migration_status "$as" --quiet; }
 		flag() { w transient delete jetpack_connection_active_plugins_refresh --quiet >/dev/null 2>&1 || true; }
-		trap "w plugin activate performant-pdf-invoices $net --quiet" EXIT
+		trap "w plugin activate performant-pdf-invoices $net --quiet; hold_as" EXIT
 		flag
 		queries >/dev/null || exit 1
 		on=$(lower) || exit 1
 		w plugin deactivate performant-pdf-invoices $net --quiet
+		hold_as
 		flag
 		queries >/dev/null || exit 1
 		off=$(lower) || exit 1
