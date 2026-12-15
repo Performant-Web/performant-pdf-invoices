@@ -5,10 +5,12 @@ import { createFixtures, deleteFixtures, resetPluginData, runFlows, setPluginAct
 // No outside connections (SPEC §10, STANDARDS §9.1, QUALITY §3): no server-side HTTP request
 // and no third-party browser request, over every flow on main (performant-pdf-invoices#42).
 //
-// tests/e2e/fixtures/outbound-logger.php logs every server-side request without blocking it.
+// tests/e2e/fixtures/outbound-logger.php logs every server-side request, and answers those to another
+// host with an error so none hangs on a tests site without network.
 // The flows run with our plugin inactive first: what WordPress core and WooCommerce call on their
-// own is not ours. Anything else to another host fails, whoever made it, and so does any request
-// made from our plugin's code, baseline or not. Loopbacks to the site itself (WP-Cron's spawn) are allowed.
+// own is not ours, and nor is a request from outside our code to an endpoint in CORE_AND_WOO below.
+// Anything else to another host fails, whoever made it, and so does any request made from our
+// plugin's code, baseline, listed or not. Loopbacks to the site itself (WP-Cron's spawn) are allowed.
 
 const LOG = 'wp-content/uploads/perfpdf-outbound.log';
 const MU_PLUGIN = 'wp-content/mu-plugins/perfpdf-outbound-logger.php';
@@ -29,6 +31,27 @@ function readOutbound(): Outbound[] {
 function clearOutbound(): void {
 	testsCli( `mkdir -p wp-content/uploads && : > ${ LOG }` );
 }
+
+// Endpoints WordPress core and WooCommerce call on their own timers, so one baseline pass sees them
+// only sometimes (performant-pdf-invoices#78): on a fresh site the active pass's plugin activation
+// and its WP-Cron run fetched the inbox and marketplace feeds, which the baseline pass hadn't.
+// Each is excused only when our code isn't on the call stack (`ours` false).
+const CORE_AND_WOO = new Set( [
+	// wp_version_check(), on WP-Cron and admin page loads.
+	'api.wordpress.org/core/version-check/1.7/',
+	// wp_update_plugins(), on WP-Cron, the Plugins screen and after a plugin is activated.
+	'api.wordpress.org/plugins/update-check/1.1/',
+	// wp_update_themes(), on WP-Cron and the Themes screen.
+	'api.wordpress.org/themes/update-check/1.1/',
+	// WP_Plugin_Dependencies::get_dependency_api_data() on the Plugins screen: our "Requires Plugins: woocommerce".
+	'api.wordpress.org/plugins/info/1.2/',
+	// WooCommerce RemoteInboxNotificationsEngine::run(), hooked to activated_plugin for any plugin.
+	'woocommerce.com/wp-json/wccom/inbox-notifications/2.0/notifications.json',
+	// WooCommerce WC_Marketplace_Updater::update_marketplace_suggestions(), queued in WP-Cron.
+	'woocommerce.com/wp-json/wccom/marketplace-suggestions/2.0/suggestions.json',
+	// WooCommerce MiscRecommendationsDataSourcePoller, from the wc-admin marketing REST route.
+	'woocommerce.com/wp-json/wccom/marketing-tab/misc/recommendations.json',
+] );
 
 // Host and path: query strings carry timestamps and versions that change between the two runs.
 function endpoint( url: string ): string {
@@ -65,6 +88,7 @@ test.describe( 'Org pain suite: no outbound requests', () => {
 		clearOutbound();
 		await runFlows( context( [] ), false );
 		const baseline = new Set( readOutbound().filter( ( r ) => ! r.ours ).map( ( r ) => endpoint( r.url ) ) );
+		const notOurs = ( r: Outbound ) => ! r.ours && ( baseline.has( endpoint( r.url ) ) || CORE_AND_WOO.has( endpoint( r.url ) ) );
 
 		clearOutbound();
 		resetPluginData();
@@ -80,7 +104,7 @@ test.describe( 'Org pain suite: no outbound requests', () => {
 				test.info().annotations.push( { type: 'loopback (allowed)', description: [ ...new Set( loopbacks.map( ( r ) => r.url ) ) ].join( '\n' ) } );
 			}
 			const ours = active
-				.filter( ( r ) => offSite( r.url ) && ( r.ours || ! baseline.has( endpoint( r.url ) ) ) )
+				.filter( ( r ) => offSite( r.url ) && ! notOurs( r ) )
 				.map( ( r ) => `${ r.url } (from ${ r.from }${ r.ours ? ', our code on the stack' : '' })` );
 			expect.soft( ours, 'server-side requests to another host that happen only with our plugin active' ).toEqual( [] );
 
