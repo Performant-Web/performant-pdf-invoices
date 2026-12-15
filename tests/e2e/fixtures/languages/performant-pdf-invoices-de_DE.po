@@ -1,0 +1,10 @@
+# Test-only German translation (performant-pdf-invoices#43) for tests/e2e/org/textdomain.spec.ts.
+# The .mo beside it is this file compiled: msgfmt -o performant-pdf-invoices-de_DE.mo performant-pdf-invoices-de_DE.po
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de_DE\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "PDF Invoices screens"
+msgstr "PDF-Rechnungen-Ansichten"
