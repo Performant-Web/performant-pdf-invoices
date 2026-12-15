@@ -57,6 +57,69 @@ final class Plugin {
 	}
 
 	/**
+	 * Sites per get_sites() call when a network activation installs on every site (STANDARDS N8).
+	 */
+	private const SITE_BATCH = 100;
+
+	/**
+	 * The activation hook. A network activation is an activation of every site, so each gets its table
+	 * (SPEC §7 Numbering). Above core's large-network threshold, sites get theirs on the issue path instead.
+	 *
+	 * @param bool $network_wide Whether the plugin is being network-activated.
+	 */
+	public static function activate( $network_wide = false ): void {
+		Sequence::install();
+		if ( ! $network_wide || ! is_multisite() || wp_is_large_network( 'sites' ) ) {
+			return;
+		}
+		$current = get_current_blog_id();
+		for ( $offset = 0; ; $offset += self::SITE_BATCH ) {
+			$ids = get_sites(
+				array(
+					'fields'                 => 'ids',
+					'number'                 => self::SITE_BATCH,
+					'offset'                 => $offset,
+					'update_site_meta_cache' => false,
+				)
+			);
+			foreach ( $ids as $id ) {
+				if ( $current !== (int) $id ) {
+					self::install_on( (int) $id );
+				}
+			}
+			if ( count( $ids ) < self::SITE_BATCH ) {
+				return;
+			}
+		}
+	}
+
+	/**
+	 * On wp_initialize_site: a new site gets its table when the plugin is network-active.
+	 *
+	 * @param \WP_Site $site The new site.
+	 */
+	public static function initialize_site( $site ): void {
+		$network = (array) get_site_option( 'active_sitewide_plugins', array() );
+		if ( isset( $network[ plugin_basename( PERFPDF_FILE ) ] ) ) {
+			self::install_on( (int) $site->blog_id );
+		}
+	}
+
+	/**
+	 * Install the sequence table on one site, then switch back whatever happens.
+	 *
+	 * @param int $blog_id Site ID.
+	 */
+	private static function install_on( int $blog_id ): void {
+		switch_to_blog( $blog_id );
+		try {
+			Sequence::install();
+		} finally {
+			restore_current_blog();
+		}
+	}
+
+	/**
 	 * Bring the database schema up to date, in admin and cron requests only: a front-end request runs no
 	 * version check and no query (SPEC §5.6, §8).
 	 */

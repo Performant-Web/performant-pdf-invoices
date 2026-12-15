@@ -162,7 +162,7 @@ class DocumentsTest extends WP_UnitTestCase {
 		$this->assertSame( 2, Documents::issue( $this->fresh( $order ) )['number'] );
 	}
 
-	public function test_without_the_sequence_table_issue_returns_an_error_and_touches_nothing() {
+	public function test_when_the_sequence_table_is_missing_and_cannot_be_made_issue_returns_an_error_and_touches_nothing() {
 		global $wpdb;
 		$order    = $this->order();
 		$modified = $this->fresh( $order )->get_date_modified();
@@ -171,9 +171,13 @@ class DocumentsTest extends WP_UnitTestCase {
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		$wpdb->query( 'DROP TABLE ' . Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
+		// And the issue path's last resort can't make it again (#51).
+		add_filter( 'dbdelta_create_queries', '__return_empty_array' );
+
 		try {
 			$result = Documents::issue( $order );
 		} finally {
+			remove_filter( 'dbdelta_create_queries', '__return_empty_array' );
 			Sequence::install();
 		}
 
@@ -183,6 +187,24 @@ class DocumentsTest extends WP_UnitTestCase {
 		$this->assertNull( Documents::get( $fresh ) );
 		$this->assertEquals( $modified, $fresh->get_date_modified() );
 		$this->assertSame( 0, Sequence::peek( 'invoice' ) );
+	}
+
+	public function test_without_the_sequence_table_issue_makes_it_and_takes_number_one() {
+		global $wpdb;
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		$wpdb->query( 'DROP TABLE ' . Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		try {
+			$record = Documents::issue( $this->order() );
+			$peek   = Sequence::peek( 'invoice' );
+		} finally {
+			Sequence::install();
+		}
+
+		$this->assertIsArray( $record );
+		$this->assertSame( 1, $record['number'] );
+		$this->assertSame( 1, $peek );
 	}
 
 	public function test_issue_is_refused_while_another_request_holds_the_order() {
