@@ -71,6 +71,7 @@ The leader (PDF Invoices & Packing Slips, 300k+, 5.0★) is excellent and well m
 - Playwright: order → invoice attached; bulk print; template override from a theme; RTL order renders right-to-left; the org pain suite reproduces P1–P3.
 - Visual regression on a fixed set of orders' PDFs (rendered to images) on every PR (Must never 3).
 - **Reading order (decision 3a):** `pdftotext -raw` (the content stream's order; plain `pdftotext` guesses columns from the layout, decided on #20) on each fixture PDF yields header, parties, line items in table order, totals, footer, compared with the expected text; no shuffled columns.
+- **Structure (decision 3a):** the bundled Dompdf writes no structure tree (no `/StructTreeRoot` or `/MarkInfo` in `lib/Cpdf.php`), so v0.1's PDFs are untagged; a test fails when an engine update adds tagging (#75). Every document's info fields carry what it already prints: Title ("Invoice <number>", "Packing slip <order number>"), Author (the shop's name, left out when empty) and Subject (the document type), from the template's `<title>`, `<meta name="author">` and `<meta name="description">` (Dompdf's name for Subject). No customer details go into them; `pdfinfo` checks this on the fixtures.
 - **Print quality (decision 3b):** vector text, embedded fonts, print-correct margins, no rasterised text; checked on the fixtures; Mike reviews the visual-regression fixtures once.
 
 ## 10. Privacy, security, install
