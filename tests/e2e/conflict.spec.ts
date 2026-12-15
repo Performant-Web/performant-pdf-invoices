@@ -98,13 +98,24 @@ test.describe( 'Conflict suite: the common plugins active alongside ours', () =>
 				before.set( plugin.name, plugin );
 			}
 		}
-		for ( const slug of PLUGINS ) {
-			if ( before.has( slug ) ) {
-				wp( 'plugin', 'activate', slug, ...flags );
-			} else {
-				installed.push( slug ); // Before the install, so afterAll deletes a half-finished one too.
-				wp( 'plugin', 'install', source( slug ), net ? '--activate-network' : '--activate' );
+		// Installed with no plugin loaded: on a fresh site, the WP-CLI run after a plugin's first activation can end
+		// early with exit 0 and no output (a first-run redirect), and the install in it never happened (#94).
+		const missing = PLUGINS.filter( ( slug ) => ! before.has( slug ) );
+		installed.push( ...missing ); // Before the install, so afterAll deletes a half-finished one too.
+		if ( missing.length ) {
+			bare( 'plugin', 'install', ...missing.map( source ) );
+		}
+		// Activated with the others loaded, so their hooks run next to each other. The same early end can cut an
+		// activation run short, so the ones still inactive get another run; the check below fails if one stays so.
+		for ( let attempt = 1; attempt <= 3; attempt++ ) {
+			const inactive = pluginList().filter( ( p ) => PLUGINS.includes( p.name ) && ! p.status.startsWith( 'active' ) ).map( ( p ) => p.name );
+			if ( ! inactive.length ) {
+				break;
 			}
+			if ( attempt > 1 ) {
+				console.log( `Conflict suite: activating again (run ${ attempt }): ${ inactive.join( ' ' ) }` );
+			}
+			wp( 'plugin', 'activate', ...inactive, ...flags );
 		}
 		const now = pluginList();
 		const versions = PLUGINS.map( ( slug ) => now.find( ( p ) => p.name === slug ) );
