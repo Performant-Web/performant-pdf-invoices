@@ -42,6 +42,8 @@ final class Plugin {
 			( new Admin\OrderActions() )->register();
 			( new Admin\OrderBox() )->register();
 			( new Admin\TestPdf() )->register();
+			// Core applies debug_information only on Site Health → Info and its copy.
+			Admin\SiteHealthInfo::register();
 			// admin-post.php is an admin request, so the route is never hooked on a front-end page load.
 			( new Download() )->register();
 		} else {
