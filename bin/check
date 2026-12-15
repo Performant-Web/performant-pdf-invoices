@@ -252,11 +252,15 @@ check_e2e() {
 # deactivate_plugin hook deletes action_scheduler_migration_status, and until a
 # cron run puts it back, every request makes ~7 more queries (the migration
 # check), which would land on whichever state happened to be cold. So the
-# value the site had is written back after the toggle and at the end. A fresh
-# site (CI) starts without the option, and cron sets it partway through the
-# step: active 66, inactive 65. So when it's missing, the step first finishes
-# the migration with Action Scheduler's own command, as cron would. If there is
-# still no option (no Action Scheduler), nothing is written.
+# value the site had is written back after each toggle and at the end. A site
+# that starts without the option would get it from cron partway through the
+# step, so the step first finishes the migration with Action Scheduler's own
+# command, as cron would. If there is still no option (no Action Scheduler),
+# nothing is written.
+# The step also starts with a deactivate and re-activate, so both states are
+# measured after a toggle: before any toggle, CI's first active load made one
+# more query in plugins_loaded (WooCommerce's, 4 against 3), and after the
+# toggle the active and inactive rows were the same, hook for hook.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -298,16 +302,12 @@ check_budget() {
 		flag
 		queries >/dev/null || exit 1
 		on=$(lower) || exit 1
-		firstrows=$(wbig profile stage --all --spotlight --fields=hook,query_count --format=csv 2>&1 | tail -n +2 | tr "\n" " ")
 		w plugin deactivate performant-pdf-invoices $net --quiet
 		hold_as
 		flag
 		queries >/dev/null || exit 1
 		off=$(lower) || exit 1
-		offrows=$(wbig profile stage --all --spotlight --fields=hook,query_count --format=csv 2>&1 | tail -n +2 | tr "\n" " ")
-		w plugin activate performant-pdf-invoices $net --quiet; hold_as
-		onrows=$(wbig profile stage --all --spotlight --fields=hook,query_count --format=csv 2>&1 | tail -n +2 | tr "\n" " ")
-		echo "front-end queries: active $on, inactive $off; as=$as; FIRST $firstrows; ON $onrows; OFF $offrows"
+		echo "front-end queries: active $on, inactive $off"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 -E '^(front-end queries|wp profile failed):' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
