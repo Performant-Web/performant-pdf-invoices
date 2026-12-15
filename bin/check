@@ -247,6 +247,17 @@ check_e2e() {
 # costs a query. Deactivating always set it just before the inactive count, so
 # the active count was one higher whichever plugin was toggled (#112). It is
 # cleared before each state is measured, as frontend-zero.spec.ts does.
+#
+# Both states are measured with the same Action Scheduler state (#98): its
+# deactivate_plugin hook deletes action_scheduler_migration_status, and until a
+# cron run puts it back, every request makes ~7 more queries (the migration
+# check), which would land on whichever state happened to be cold. So the
+# value the site had is written back after each toggle and at the end. A site
+# that starts without the option would get it from cron partway through the
+# step, so the step first finishes the migration with Action Scheduler's own
+# command, as cron would. If there is still no option (no Action Scheduler),
+# nothing is written. The step never writes a value of its own: it writes back
+# the value the site had, or the one the migration set.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -261,7 +272,8 @@ check_budget() {
 	# shellcheck disable=SC2016 # expands inside the stack
 	step budget budget.log 'set -e
 		w() { runuser -u www-data -- wp "$@"; }
-		profile() { runuser -u www-data -- php -d memory_limit=512M "$(command -v wp)" profile stage --fields=stage,query_count --format=csv 2>&1; }
+		wbig() { runuser -u www-data -- php -d memory_limit=512M "$(command -v wp)" "$@"; }
+		profile() { wbig profile stage --fields=stage,query_count --format=csv 2>&1; }
 		queries() {
 			local out n first
 			if out=$(profile); then
@@ -276,12 +288,19 @@ check_budget() {
 		}
 		lower() { local a b; a=$(queries) || return 1; b=$(queries) || return 1; [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
+		as=$(w option get action_scheduler_migration_status 2>/dev/null || true)
+		if [ -z "$as" ] && wbig help action-scheduler migrate >/dev/null 2>&1; then
+			wbig action-scheduler migrate --quiet >/dev/null 2>&1 || true
+			as=$(w option get action_scheduler_migration_status 2>/dev/null || true)
+		fi
+		hold_as() { [ -z "$as" ] || w option update action_scheduler_migration_status "$as" --quiet; }
 		flag() { w transient delete jetpack_connection_active_plugins_refresh --quiet >/dev/null 2>&1 || true; }
-		trap "w plugin activate performant-pdf-invoices $net --quiet" EXIT
+		trap "w plugin activate performant-pdf-invoices $net --quiet; hold_as" EXIT
 		flag
 		queries >/dev/null || exit 1
 		on=$(lower) || exit 1
 		w plugin deactivate performant-pdf-invoices $net --quiet
+		hold_as
 		flag
 		queries >/dev/null || exit 1
 		off=$(lower) || exit 1
