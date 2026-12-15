@@ -4,9 +4,11 @@
  * one JSON line each in wp-content/uploads/perfpdf-outbound.log, for tests/e2e/org/no-outbound.spec.ts.
  * tests/ never ships (.distignore).
  *
- * It observes and never blocks: the filter's value goes back unchanged, so the site behaves
- * as it would without it. Each line says which request (or WP-CLI command) made the call and
- * whether our plugin's code is on the call stack, so a failing spec can name the culprit.
+ * Requests to the site itself (WP-Cron's loopback) go ahead unchanged. Requests to any other host
+ * are logged, then answered with a WP_Error instead of being sent (performant-pdf-invoices#78):
+ * on a tests site without network they would hang until they time out and fail the flow that made
+ * them, whatever the spec is checking. Each line says which request (or WP-CLI command) made the
+ * call and whether our plugin's code is on the call stack, so a failing spec can name the culprit.
  *
  * @package Performant\PdfInvoices
  */
@@ -30,7 +32,12 @@ add_filter(
 			)
 		);
 		file_put_contents( WP_CONTENT_DIR . '/uploads/perfpdf-outbound.log', $line . "\n", FILE_APPEND | LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		return $pre;
+
+		$site_hosts = array( wp_parse_url( home_url(), PHP_URL_HOST ), wp_parse_url( site_url(), PHP_URL_HOST ) );
+		if ( in_array( wp_parse_url( (string) $url, PHP_URL_HOST ), $site_hosts, true ) ) {
+			return $pre;
+		}
+		return new WP_Error( 'perfpdf_outbound_blocked', 'Blocked by the tests\' outbound logger.' );
 	},
 	PHP_INT_MIN,
 	3
