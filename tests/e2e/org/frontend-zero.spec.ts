@@ -123,8 +123,9 @@ test.describe( 'Org pain suite: front end, +0 queries and 0 bytes (SPEC §8)', (
 			wp( 'option update action_scheduler_migration_status complete' );
 		};
 		// WP-Cron is off in the harness for both states (#88); events that fell due run here, before each
-		// state, so neither state's requests find work left over from before.
-		const runDueCron = () => testsCli( 'wp cron event run --due-now >/dev/null 2>&1 || true' );
+		// state, so neither state's requests find work left over from before. A failed run fails the spec rather
+		// than measuring with events still pending; with nothing due, WP-CLI runs 0 events and exits 0.
+		const runDueCron = () => wp( 'cron event run --due-now' );
 		try {
 			toggle( 'deactivate' );
 			toggle( 'activate' );
