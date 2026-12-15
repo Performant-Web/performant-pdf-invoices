@@ -45,11 +45,11 @@ const source = ( slug: string ) => testsCli( `test -f ${ ZIPS }/${ slug }.zip &&
 
 /** Our screen, again if a plugin's first-run redirect (a setup wizard) took the browser elsewhere. */
 async function openScreen( page: Page, url: string ): Promise< void > {
-	for ( let i = 0; i < 3 && ! page.url().includes( url.replace( '/wp-admin/', '' ) ); i++ ) {
+	for ( let i = 0; i < 3 && ! page.url().endsWith( url ); i++ ) {
 		// Not "load": a plugin's third-party assets (Jetpack's, Elementor's) may never finish on an offline stack.
 		await page.goto( url, { waitUntil: 'domcontentloaded' } );
 	}
-	await expect( page ).toHaveURL( new RegExp( url.replace( /[?.]/g, '\\$&' ) ) );
+	expect( page.url(), 'a first-run redirect kept us from the screen' ).toContain( url );
 }
 
 /** Browser console errors and uncaught exceptions that come from our files. */
@@ -68,10 +68,8 @@ function ourConsoleErrors( page: Page ): string[] {
 	return errors;
 }
 
-test.describe( 'Conflict suite: the common plugins active alongside ours', { tag: '@conflict' }, () => {
-	// It adds about 4 minutes (#94: over the 3 allowed in every bin/check --full), so it runs only when asked:
-	// PERFPDF_CONFLICT=1 bin/check --full. Running it nightly is a .github/workflows/ change (RISK.md, high).
-	test.skip( process.env.PERFPDF_CONFLICT !== '1', 'the conflict suite runs with PERFPDF_CONFLICT=1' );
+// In every bin/check --full while it adds under 3 minutes (#94); it reports its own time.
+test.describe( 'Conflict suite: the common plugins active alongside ours', () => {
 	// One install for all the checks: Playwright starts a new worker, and runs beforeAll again, after a failure.
 	test.describe.configure( { mode: 'serial', timeout: 180_000 } );
 	const before = new Map< string, Listed >();
@@ -81,6 +79,13 @@ test.describe( 'Conflict suite: the common plugins active alongside ours', { tag
 	let product = 0;
 	let order = 0;
 	let logo = 0;
+
+	// Other hosts are refused in the browser: the plugins' web fonts, avatars and CDN scripts can hang a page's
+	// parsing on a stack without network, and the checks are about this site only. Requests are still seen.
+	test.beforeEach( async ( { context, baseURL } ) => {
+		const site = new URL( baseURL! ).host;
+		await context.route( ( url ) => url.host !== site, ( route ) => route.abort() );
+	} );
 
 	test.beforeAll( async ( { requestUtils } ) => {
 		test.setTimeout( 300_000 );
@@ -222,11 +227,12 @@ test.describe( 'Conflict suite: the common plugins active alongside ours', { tag
 
 		// Admin pages take seconds with all seven active: wait for the redirect back, not the default 5 s.
 		await page.getByRole( 'button', { name: 'Save Changes' } ).click();
-		await page.waitForURL( /settings-updated=true/, { waitUntil: 'domcontentloaded', timeout: 60_000 } );
-		await expect( page.getByText( 'Settings saved.' ) ).toBeVisible();
-		await page.reload( { waitUntil: 'domcontentloaded' } );
+		// "commit", not a load state: a plugin's web font request can hold DOMContentLoaded on an offline stack.
+		await page.waitForURL( /settings-updated=true/, { waitUntil: 'commit', timeout: 60_000 } );
+		await expect( page.getByText( 'Settings saved.' ) ).toBeVisible( { timeout: 30_000 } );
+		await page.reload( { waitUntil: 'commit' } );
 
-		await expect( page.getByLabel( 'Shop name' ) ).toHaveValue( 'Conflict Shop' );
+		await expect( page.getByLabel( 'Shop name' ) ).toHaveValue( 'Conflict Shop', { timeout: 30_000 } );
 		await expect( page.getByLabel( 'Address' ) ).toHaveValue( '1 High Street\nLeeds' );
 		await expect( page.getByLabel( 'Tax ID' ) ).toHaveValue( 'GB123456789' );
 		await expect( page.getByLabel( 'Accent colour' ) ).toHaveValue( '#336699' );
