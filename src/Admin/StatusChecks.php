@@ -10,9 +10,9 @@ namespace Performant\PdfInvoices\Admin;
 use Performant\PdfInvoices\Checks;
 
 /**
- * Prints Checks::run() as WordPress's own table, or one line when every check passes. Each status is a word with
- * an icon, never colour alone. Shown on our Status tab only: no notice anywhere else. Rendered by StatusScreen,
- * behind SettingsScreen's capability check.
+ * Prints Checks::run() as WordPress's own table, with a pointer to Copy diagnostics, or one line when every check
+ * passes. Each status is a word with an icon, never colour alone. Shown on our Status tab only: no notice anywhere
+ * else. Rendered by StatusScreen, behind SettingsScreen's capability check.
  */
 final class StatusChecks {
 
@@ -38,6 +38,25 @@ final class StatusChecks {
 			$this->row( $result );
 		}
 		echo '</tbody></table>';
+		self::help();
+	}
+
+	/**
+	 * Where to get help when a check doesn't pass: the Support tab's Copy diagnostics (STANDARDS §8.1).
+	 */
+	private static function help(): void {
+		$url = add_query_arg(
+			array(
+				'page' => 'perfpdf',
+				'tab'  => 'support',
+			),
+			admin_url( 'admin.php' )
+		);
+		printf(
+			/* translators: %s: a link to the Support tab, reading "Copy diagnostics". */
+			'<p class="perfpdf-checks-help">' . esc_html__( 'Need help? %s and paste them into a support request.', 'performant-pdf-invoices' ) . '</p>',
+			'<a href="' . esc_url( $url ) . '">' . esc_html__( 'Copy diagnostics', 'performant-pdf-invoices' ) . '</a>'
+		);
 	}
 
 	/**
