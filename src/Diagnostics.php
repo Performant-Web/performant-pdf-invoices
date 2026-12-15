@@ -28,10 +28,55 @@ final class Diagnostics {
 	private const UNAVAILABLE = 'unavailable';
 
 	/**
+	 * How many sections this plugin adds after the shared ones (the last ones in the block).
+	 */
+	private const OWN_SECTIONS = 5;
+
+	/**
 	 * The whole block.
 	 */
 	public static function text(): string {
 		return ( new self() )->build();
+	}
+
+	/**
+	 * This plugin's sections as the block prints them, already sanitised: each a title and its lines, a line being
+	 * `[ label, value ]`, or `[ null, line ]` for a plain line (Problems, or a section that can't be read).
+	 * Site Health → Info shows these, so its values are the block's.
+	 *
+	 * @return array<int, array{title: string, lines: array<int, array{0: string|null, 1: string}>}>
+	 */
+	public static function sections(): array {
+		$sections = array();
+		$parts    = preg_split( '/^-- (.+) --$/m', self::text(), -1, PREG_SPLIT_DELIM_CAPTURE );
+		$parts    = is_array( $parts ) ? $parts : array();
+		$count    = count( $parts );
+		for ( $i = 1; $i + 1 < $count; $i += 2 ) {
+			$sections[] = array(
+				'title' => $parts[ $i ],
+				'lines' => self::lines( $parts[ $i + 1 ], __( 'Problems', 'performant-pdf-invoices' ) === $parts[ $i ] ),
+			);
+		}
+		return array_slice( $sections, -self::OWN_SECTIONS );
+	}
+
+	/**
+	 * One section's printed lines, split into label and value at the first `: `.
+	 *
+	 * @param string $text  The section's text, up to the next heading or the end line.
+	 * @param bool   $plain Whether every line is a plain line (Problems: a cause may hold `: `).
+	 * @return array<int, array{0: string|null, 1: string}>
+	 */
+	private static function lines( string $text, bool $plain ): array {
+		$lines = array();
+		foreach ( explode( "\n", $text ) as $line ) {
+			if ( '' === $line || str_starts_with( $line, '=== ' ) ) {
+				continue;
+			}
+			$pair    = $plain ? array() : explode( ': ', $line, 2 );
+			$lines[] = 2 === count( $pair ) ? array( $pair[0], $pair[1] ) : array( null, $line );
+		}
+		return $lines;
 	}
 
 	/**
