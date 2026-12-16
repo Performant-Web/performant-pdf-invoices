@@ -41,6 +41,20 @@ final class TestPdf {
 		wp_nonce_field( self::ACTION, '_wpnonce', false );
 		echo '<button type="submit" class="button" id="perfpdf-test-pdf">' . esc_html__( 'Print a test PDF', 'performant-pdf-invoices' ) . '</button>';
 		echo '</form>';
+		self::last_stats();
+	}
+
+	/**
+	 * "Last test PDF: N ms, M MB peak." for this user's last successful test print in the past hour; nothing without one.
+	 */
+	private static function last_stats(): void {
+		$stats = get_transient( self::stats_transient() );
+		if ( ! is_array( $stats ) || ! isset( $stats['ms'], $stats['peak_bytes'] ) ) {
+			return;
+		}
+		/* translators: 1: print time in milliseconds, 2: peak memory in megabytes. */
+		$message = sprintf( __( 'Last test PDF: %1$s ms, %2$s MB peak.', 'performant-pdf-invoices' ), number_format_i18n( (int) $stats['ms'] ), number_format_i18n( (int) $stats['peak_bytes'] / MB_IN_BYTES, 1 ) );
+		echo '<p class="description" id="perfpdf-test-pdf-stats">' . esc_html( $message ) . '</p>';
 	}
 
 	/**
@@ -109,6 +123,8 @@ final class TestPdf {
 			);
 		}
 
+		set_transient( self::stats_transient(), Pdf::last_stats(), HOUR_IN_SECONDS );
+
 		return array(
 			'status'  => 200,
 			'headers' => array(
@@ -126,5 +142,12 @@ final class TestPdf {
 	 */
 	private static function transient(): string {
 		return 'perfpdf_test_failed_' . get_current_user_id();
+	}
+
+	/**
+	 * The transient holding the last successful print's Pdf::last_stats(), one per user (SPEC §8, #128).
+	 */
+	private static function stats_transient(): string {
+		return 'perfpdf_test_stats_' . get_current_user_id();
 	}
 }
