@@ -139,6 +139,7 @@ Filters:
 
 = 0.1.0 =
 * In development.
+* Status tab: "Waiting to be made in the background" lists the invoices still scheduled to be made in the background. An invoice that has waited more than 10 minutes is marked late, and the tab says what causes it (WordPress's scheduler, WP-Cron) and how to fix it.
 * Status tab: after a test print, "Last test PDF: N ms, M MB peak." shows under the button, so you can see how fast your invoices print. The print budget (SPEC §8) is now held by a test on typical, logo, Arabic, Chinese, packing-slip, 50-line and 200-line documents.
 * Personal data erasure: when WooCommerce is set to remove personal data from orders on request, invoices are kept unchanged as accounting records (the erasure report says so) and packing slips lose the customer's name, address and contact details.
 * Personal data: invoice and packing-slip records appear in WooCommerce's personal-data export (Tools → Export Personal Data) as they were issued, and the privacy policy suggestion says what is kept and why.

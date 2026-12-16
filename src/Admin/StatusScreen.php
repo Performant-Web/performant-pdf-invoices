@@ -37,6 +37,7 @@ final class StatusScreen {
 		RetryAction::notice();
 		( new StatusChecks() )->render();
 		StatusFailures::render( max( 1, $failures_page ) );
+		StatusQueue::render();
 		TestPdf::render();
 		$this->fonts();
 		$this->invoices( max( 1, $page ), max( 1, $slips_page ) );

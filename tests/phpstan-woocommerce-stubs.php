@@ -296,6 +296,29 @@ namespace {
 	 * @return int|bool
 	 */
 	function as_next_scheduled_action( string $hook, ?array $args = null, string $group = '' ) {}
+
+	/**
+	 * @param array<string, mixed> $args Query arguments: group, status, per_page, orderby, order.
+	 * @return array<int, ActionScheduler_Action>
+	 */
+	function as_get_scheduled_actions( array $args = array() ) {}
+
+	class ActionScheduler_Store {
+		public const STATUS_PENDING = 'pending';
+	}
+
+	class ActionScheduler_Action {
+		/**
+		 * @return array<int|string, mixed>
+		 */
+		public function get_args() {}
+
+		public function get_schedule(): ActionScheduler_Schedule {}
+	}
+
+	class ActionScheduler_Schedule {
+		public function get_date(): ?\DateTime {}
+	}
 }
 
 namespace Automattic\WooCommerce\Utilities {
