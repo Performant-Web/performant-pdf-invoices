@@ -79,6 +79,7 @@ The leader (PDF Invoices & Packing Slips, 300k+, 5.0★) is excellent and well m
 - **Print quality (decision 3b):** vector text, embedded fonts, print-correct margins, no rasterised text; checked on the fixtures; Mike reviews the visual-regression fixtures once.
 
 ## 10. Privacy, security, install
+- Export (`PrivacyExporter`, #44): each invoiced order adds its invoice number, date and the billing and shipping addresses from the snapshot; an order with a packing slip adds the slip's date and shipping address. The policy text is suggested under "Performant PDF Invoices for WooCommerce". No PDF link is exported.
 - No outside connections. Documents contain customer PII: stored with no public listing, served only to the order's customer or shop staff; included in WooCommerce's personal-data exporter and eraser.
 - Uninstall removes settings and the sequence; keeps generated PDFs unless the user chooses to delete them (they are accounting records).
 - Country rules: the plugin produces a complete, sequential, immutable invoice; it does not claim legal compliance for any country. The readme lists what it covers and links a guide per region.
