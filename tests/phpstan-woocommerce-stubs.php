@@ -129,9 +129,27 @@ namespace {
 		public function get_formatted_address( array $args = array(), string $separator = '<br/>' ) {}
 	}
 
+	class WC_Email {
+		/** @var string */
+		public $id;
+		/**
+		 * @param int           $order_id Order ID.
+		 * @param WC_Order|bool $order    Order.
+		 * @return void
+		 */
+		public function trigger( $order_id, $order = false ) {}
+	}
+
+	class WC_Emails {
+		/** @return array<string, WC_Email> */
+		public function get_emails() {}
+	}
+
 	class WooCommerce {
 		/** @var WC_Countries */
 		public $countries;
+		/** @return WC_Emails */
+		public function mailer() {}
 	}
 
 	/** @return WooCommerce */
@@ -190,6 +208,26 @@ namespace {
 
 	/** @return WC_Logger_Interface */
 	function wc_get_logger() {}
+
+	/**
+	 * Action Scheduler, bundled with WooCommerce.
+	 *
+	 * @param array<int, mixed> $args Arguments.
+	 * @return int
+	 */
+	function as_enqueue_async_action( string $hook, array $args = array(), string $group = '', bool $unique = false, int $priority = 10 ) {}
+
+	/**
+	 * @param array<int, mixed> $args Arguments.
+	 * @return int
+	 */
+	function as_schedule_single_action( int $timestamp, string $hook, array $args = array(), string $group = '', bool $unique = false, int $priority = 10 ) {}
+
+	/**
+	 * @param array<int, mixed>|null $args Arguments.
+	 * @return int|bool
+	 */
+	function as_next_scheduled_action( string $hook, ?array $args = null, string $group = '' ) {}
 }
 
 namespace Automattic\WooCommerce\Utilities {

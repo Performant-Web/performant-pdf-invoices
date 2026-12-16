@@ -215,6 +215,12 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertTrue( Settings::sanitize( array( 'yearly_reset' => '1' ) )['yearly_reset'] );
 	}
 
+	public function test_background_invoices_are_off_unless_ticked() {
+		$this->assertFalse( Settings::get()['background_invoices'] );
+		$this->assertFalse( Settings::sanitize( array() )['background_invoices'] );
+		$this->assertTrue( Settings::sanitize( array( 'background_invoices' => '1' ) )['background_invoices'] );
+	}
+
 	public function test_storage_is_files_or_snapshot() {
 		$this->assertSame( 'snapshot', Settings::sanitize( array( 'storage' => 'snapshot' ) )['storage'] );
 		$this->assertSame( 'files', Settings::sanitize( array( 'storage' => 'files' ) )['storage'] );

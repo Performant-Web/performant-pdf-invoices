@@ -9,6 +9,7 @@ namespace Performant\PdfInvoices\Tests;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\PdfInvoices\DocumentData;
+use Performant\PdfInvoices\Settings;
 use WP_UnitTestCase;
 
 /**
@@ -31,6 +32,8 @@ class DocumentDataTest extends WP_UnitTestCase {
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			$this->markTestSkipped( 'WooCommerce is not installed in this test environment.' );
 		}
+		// No automatic invoice (Automation): issuing commits, and this test's orders live only in its transaction.
+		update_option( Settings::OPTION, array( 'invoice_statuses' => array() ) );
 		// A German store: EUR after the amount, comma decimals, VAT on.
 		update_option( 'woocommerce_default_country', 'DE' );
 		update_option( 'woocommerce_currency', 'EUR' );
