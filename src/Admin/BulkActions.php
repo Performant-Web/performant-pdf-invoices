@@ -15,8 +15,8 @@ use Performant\PdfInvoices\Storage;
 use Performant\PdfInvoices\Template;
 
 /**
- * Adds "PDF invoices" and "PDF packing slips" to the orders list, HPOS and legacy: each order's record, on its own
- * page, in the list's order (Must never 1). Registering loads no PDF code and no query (SPEC §8).
+ * Adds "PDF invoices" and "PDF packing slips" to the orders list, HPOS and legacy: each order's record, on its
+ * own page (Must never 1). Registering loads no PDF code or query (SPEC §8).
  */
 final class BulkActions {
 
@@ -158,9 +158,7 @@ final class BulkActions {
 			}
 			$head    = 0 === $i ? $m[1] : $head;
 			$lang    = preg_match( '/<html[^>]*\slang="([^"]*)"/i', $m[1], $l ) ? $l[1] : '';
-			$style   = 0 === $i ? '' : ' style="page-break-before: always;"';
-			$dir     = empty( $data['rtl'] ) ? 'ltr' : 'rtl';
-			$parts[] = '<div lang="' . esc_attr( $lang ) . '" dir="' . $dir . '"' . $style . '>' . $m[2] . '</div>';
+			$parts[] = '<div lang="' . esc_attr( $lang ) . '" dir="' . ( empty( $data['rtl'] ) ? 'ltr' : 'rtl' ) . '"' . ( 0 === $i ? '' : ' style="page-break-before: always;"' ) . '>' . $m[2] . '</div>';
 		}
 		return $head . implode( "\n", $parts ) . '</body></html>';
 	}
@@ -290,6 +288,9 @@ final class BulkActions {
 	 */
 	private static function save_notice( string $message ): void {
 		$user = get_current_user_id();
+		if ( $user < 1 ) {
+			return;
+		}
 		if ( '' === $message ) {
 			delete_user_meta( $user, self::NOTICE );
 			return;
