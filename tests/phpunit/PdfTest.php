@@ -166,6 +166,22 @@ class PdfTest extends WP_UnitTestCase {
 		$this->assertLessThan( 3000, $stats['ms'] );
 	}
 
+	/**
+	 * Huge invoices (#36) are printed in the background; their time and peak memory are reported, not budgeted.
+	 */
+	public function test_huge_invoices_report_their_time_and_memory() {
+		$fixture = self::fixture( 'invoice-200-lines' );
+		$base    = $fixture['lines'];
+		foreach ( array( 201, 1000 ) as $count ) {
+			$fixture['lines'] = array_slice( array_merge( ...array_fill( 0, (int) ceil( $count / count( $base ) ), $base ) ), 0, $count );
+			$pdf              = Pdf::render( Template::html( $fixture ) );
+			$stats            = Pdf::last_stats();
+
+			fwrite( STDERR, sprintf( "\n%d-line invoice: %d ms, %.1f MB peak\n", $count, $stats['ms'], $stats['peak_bytes'] / MB_IN_BYTES ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the measured numbers, for the PR.
+			$this->assertStringStartsWith( '%PDF-', $pdf );
+		}
+	}
+
 	public function test_the_memory_limit_is_raised_through_its_filter() {
 		// A starting limit above what the suite already uses, and a raised one the filter picks, so the test does not
 		// depend on WP_MAX_MEMORY_LIMIT or on how much memory the tests before it took.

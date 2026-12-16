@@ -132,6 +132,58 @@ namespace {
 	class WC_Email {
 		/** @var string */
 		public $id;
+		/** @var bool */
+		public $customer_email;
+		/** @var string */
+		public $title;
+		/** @var string */
+		public $description;
+		/** @var string */
+		public $template_base;
+		/** @var string */
+		public $template_html;
+		/** @var string */
+		public $template_plain;
+		/** @var array<string, string> */
+		public $placeholders;
+		/** @var mixed */
+		public $object;
+		/** @var string */
+		public $recipient;
+		/** @var string */
+		public $enabled;
+		public function __construct() {}
+		/** @return bool */
+		public function is_enabled() {}
+		/** @return void */
+		public function init_settings() {}
+		/** @return bool */
+		public function setup_locale() {}
+		/** @return bool */
+		public function restore_locale() {}
+		/** @return string */
+		public function get_recipient() {}
+		/** @return string */
+		public function get_subject() {}
+		/** @return string */
+		public function get_heading() {}
+		/** @return string */
+		public function get_content() {}
+		/** @return string */
+		public function get_headers() {}
+		/** @return string[] */
+		public function get_attachments() {}
+		/** @return string */
+		public function get_email_type() {}
+		/**
+		 * @param string   $to          Recipient.
+		 * @param string   $subject     Subject.
+		 * @param string   $message     Body.
+		 * @param string   $headers     Headers.
+		 * @param string[] $attachments Files.
+		 * @return bool
+		 */
+		public function send( $to, $subject, $message, $headers, $attachments ) {}
 		/**
 		 * @param int           $order_id Order ID.
 		 * @param WC_Order|bool $order    Order.
@@ -154,6 +206,22 @@ namespace {
 
 	/** @return WooCommerce */
 	function WC() {}
+
+	/**
+	 * @param string               $template_name Template.
+	 * @param array<string, mixed> $args          Arguments.
+	 * @return string
+	 */
+	function wc_get_template_html( $template_name, $args = array(), $template_path = '', $default_path = '' ) {}
+
+	/** @return string */
+	function wc_get_page_permalink( string $page ) {}
+
+	/**
+	 * @param \WC_DateTime|null $date Date.
+	 * @return string
+	 */
+	function wc_format_datetime( $date, string $format = '' ) {}
 
 	/**
 	 * @param float|string $price Price.

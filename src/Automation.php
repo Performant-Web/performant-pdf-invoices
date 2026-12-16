@@ -41,6 +41,7 @@ final class Automation {
 		'customer_completed_order'  => 'completed',
 		'customer_on_hold_order'    => 'on-hold',
 		'customer_invoice'          => '',
+		Emails\InvoiceReady::ID     => '',
 	);
 
 	/**
@@ -118,7 +119,7 @@ final class Automation {
 			if ( self::on_page_load() || self::deferred( $order ) ) {
 				return $attachments;
 			}
-			$file = self::attachment( $order, self::EMAILS[ $email_id ] );
+			$file = self::attachment( $order, $email_id );
 			if ( null !== $file ) {
 				$attachments[] = $file;
 			}
@@ -250,11 +251,17 @@ final class Automation {
 	}
 
 	/**
-	 * Send the invoice in WooCommerce's "Order details" email, which attaches it, once per order.
+	 * Send the invoice in WooCommerce's "Order details" email, which attaches it, once per order; a huge invoice goes
+	 * in our "Your invoice for order #<n>" email instead (Background).
 	 *
 	 * @param \WC_Order $order The order.
 	 */
 	private static function send( \WC_Order $order ): void {
+		$record = Documents::get( $order );
+		if ( null !== $record && Background::too_large( $record ) ) {
+			Background::send_ready( $order );
+			return;
+		}
 		if ( '' !== $order->get_meta( self::SENT_META ) ) {
 			return;
 		}
@@ -279,20 +286,27 @@ final class Automation {
 	}
 
 	/**
-	 * The attachment's path, or null when this email carries no invoice.
+	 * The attachment's path, or null when this email carries no invoice. A huge invoice is never printed for an email
+	 * but in the background, then sent in its own email (Background).
 	 *
-	 * @param \WC_Order $order  The order.
-	 * @param string    $status The status the email belongs to; empty for the manual "Order details" email.
+	 * @param \WC_Order $order    The order.
+	 * @param string    $email_id The email's ID, a key of EMAILS.
 	 * @return string|null
 	 * @throws \RuntimeException When the PDF can't be made or written.
 	 */
-	private static function attachment( \WC_Order $order, string $status ): ?string {
+	private static function attachment( \WC_Order $order, string $email_id ): ?string {
+		$status = self::EMAILS[ $email_id ];
 		if ( '' !== $status ) {
 			// The status's emails go out before woocommerce_order_status_changed, so the invoice may not exist yet.
-			if ( ! self::invoices_on( $status ) || null === self::issue( $order ) ) {
-				return null;
-			}
-		} elseif ( null === Documents::get( $order ) ) {
+			$record = self::invoices_on( $status ) ? self::issue( $order ) : null;
+		} else {
+			$record = Documents::get( $order );
+		}
+		if ( null === $record ) {
+			return null;
+		}
+		if ( Emails\InvoiceReady::ID !== $email_id && Background::too_large( $record ) ) {
+			Background::defer( $order );
 			return null;
 		}
 
