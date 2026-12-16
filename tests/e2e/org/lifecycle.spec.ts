@@ -93,7 +93,9 @@ test.describe( 'Org pain suite: lifecycle', () => {
 			method: 'POST',
 			path: '/wc/v3/orders',
 			data: {
-				status: 'processing',
+				// Pending: a processing order gets its invoice by itself (#23), and then
+				// the order action below is not offered.
+				status: 'pending',
 				billing: { first_name: 'Lena', last_name: 'Lifecycle', country: 'DE', email: 'lena@example.com' },
 				fee_lines: [ { name: 'Consulting', total: '10.00' } ],
 			},
