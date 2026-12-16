@@ -9,10 +9,12 @@ namespace Performant\PdfInvoices;
 
 /**
  * Issues the invoice when an order reaches a configured status and attaches its PDF to the matching customer emails.
- * A PDF failure never stops or delays an email (Must never 2): the email goes without it, the failure is logged,
- * noted and saved on the order, and Action Scheduler retries the print. No PDF code runs in the checkout request
- * (Must never 6): there the invoice is printed in the background instead. Plugin::boot() hooks the static methods by
- * class name, so this file loads only when one of them runs, never on a front-end page load (SPEC §7).
+ * The order placed at checkout gets its invoice on the confirmation email, unless it is deferred (perfpdf_defer_invoice):
+ * then the email says the PDF follows, Action Scheduler prints it and sends it in a follow-up email. A PDF failure never
+ * stops or delays an email (Must never 2): the email goes without it, the failure is logged, noted and saved on the
+ * order, and Action Scheduler retries the print; a successful retry sends the follow-up email, once. No PDF code runs on
+ * a page load (Must never 6). Plugin::boot() hooks the static methods by class name, so this file loads only when one
+ * of them runs (SPEC §7).
  */
 final class Automation {
 
@@ -23,6 +25,8 @@ final class Automation {
 	public const GROUP = 'perfpdf';
 
 	public const FAILURE_META = '_perfpdf_failure';
+
+	public const SENT_META = '_perfpdf_invoice_sent';
 
 	public const MAX_ATTEMPTS = 3;
 
@@ -47,11 +51,26 @@ final class Automation {
 	private static array $temp_files = array();
 
 	/**
-	 * Whether this is the checkout request, or a front-end page load such as the order-received page.
+	 * Orders whose invoice was deferred in this request, by ID.
+	 *
+	 * @var array<int, true>
 	 */
-	public static function in_checkout_request(): bool {
-		if ( did_action( 'woocommerce_checkout_order_processed' ) || did_action( 'woocommerce_store_api_checkout_order_processed' ) ) {
-			return true;
+	private static array $deferred = array();
+
+	/**
+	 * Whether this request placed an order, through the classic or the Store API checkout.
+	 */
+	public static function placing_order(): bool {
+		return did_action( 'woocommerce_checkout_order_processed' ) || did_action( 'woocommerce_store_api_checkout_order_processed' );
+	}
+
+	/**
+	 * Whether this is a front-end page load (the shop, cart, the checkout page, order-received), where no PDF code runs.
+	 * The request that places the order is not one, even when the classic checkout posts the page without JavaScript.
+	 */
+	public static function on_page_load(): bool {
+		if ( self::placing_order() ) {
+			return false;
 		}
 		$rest = defined( 'REST_REQUEST' ) && REST_REQUEST;
 		$cli  = defined( 'WP_CLI' ) && WP_CLI;
@@ -59,7 +78,7 @@ final class Automation {
 	}
 
 	/**
-	 * Issue the invoice when the new status is one of the configured ones. In the checkout request, queue its print.
+	 * Issue the invoice when the new status is one of the configured ones. When it is deferred, queue its print.
 	 *
 	 * @param mixed $order_id The order ID.
 	 * @param mixed $from     The old status.
@@ -72,13 +91,8 @@ final class Automation {
 			return;
 		}
 		try {
-			if ( null === self::issue( $order ) || ! self::in_checkout_request() ) {
-				return;
-			}
-			// One per order. Action Scheduler's own `unique` flag ignores the arguments, so it would allow one per site.
-			$args = array( $order->get_id() );
-			if ( function_exists( 'as_enqueue_async_action' ) && false === as_next_scheduled_action( self::PRINT_ACTION, $args, self::GROUP ) ) {
-				as_enqueue_async_action( self::PRINT_ACTION, $args, self::GROUP );
+			if ( null !== self::issue( $order ) && ( self::deferred( $order ) || self::on_page_load() ) ) {
+				self::queue_print( $order );
 			}
 		} catch ( \Throwable $e ) {
 			// A status change, the checkout's included, never fails because of us (P2).
@@ -100,10 +114,10 @@ final class Automation {
 		if ( ! is_array( $attachments ) || ! $order instanceof \WC_Order || ! is_string( $email_id ) || ! array_key_exists( $email_id, self::EMAILS ) ) {
 			return $attachments;
 		}
-		if ( self::in_checkout_request() ) {
-			return $attachments;
-		}
 		try {
+			if ( self::on_page_load() || self::deferred( $order ) ) {
+				return $attachments;
+			}
 			$file = self::attachment( $order, self::EMAILS[ $email_id ] );
 			if ( null !== $file ) {
 				$attachments[] = $file;
@@ -116,7 +130,28 @@ final class Automation {
 	}
 
 	/**
-	 * The background print queued in the checkout request.
+	 * The one line a deferred invoice's email carries (woocommerce_email_order_details, before the order table).
+	 *
+	 * @param mixed $order         The email's order.
+	 * @param mixed $sent_to_admin Whether it goes to the shop.
+	 * @param mixed $plain_text    Whether it is the plain-text version.
+	 * @param mixed $email         The email.
+	 */
+	public static function deferred_notice( $order, $sent_to_admin = false, $plain_text = false, $email = null ): void {
+		$id = $email instanceof \WC_Email ? $email->id : '';
+		if ( $sent_to_admin || ! $order instanceof \WC_Order || ! isset( self::EMAILS[ $id ] ) || ! self::deferred( $order ) ) {
+			return;
+		}
+		$line = __( 'Your PDF invoice will be sent in a separate email.', 'performant-pdf-invoices' );
+		if ( $plain_text ) {
+			echo esc_html( $line ) . "\n\n";
+			return;
+		}
+		echo '<p>' . esc_html( $line ) . '</p>';
+	}
+
+	/**
+	 * The background print of a deferred invoice; once printed, it goes to the customer in a follow-up email.
 	 *
 	 * @param mixed $order_id The order ID.
 	 * @throws \RuntimeException Caught here: a print that gave no PDF.
@@ -133,6 +168,7 @@ final class Automation {
 			}
 			/* translators: %s: the invoice number, as printed. */
 			$order->add_order_note( sprintf( __( 'PDF invoice %s printed.', 'performant-pdf-invoices' ), self::number( $order ) ) );
+			self::send( $order );
 		} catch ( \Throwable $e ) {
 			/* translators: %s: why the PDF could not be printed. */
 			self::fail( $order, $e->getMessage(), __( 'PDF invoice could not be printed: %s.', 'performant-pdf-invoices' ) );
@@ -140,7 +176,8 @@ final class Automation {
 	}
 
 	/**
-	 * Print the PDF again after a failure. It never sends an email; after the last attempt it waits for the Status tab.
+	 * Print the PDF again after a failure; on success the customer gets it in the follow-up email, once. After the last
+	 * attempt it waits for the Status tab.
 	 *
 	 * @param mixed $order_id The order ID.
 	 * @param mixed $attempt  Which attempt this is, from 1.
@@ -163,6 +200,7 @@ final class Automation {
 			$order->save();
 			/* translators: %s: the invoice number, as printed. */
 			$order->add_order_note( sprintf( __( 'PDF invoice %s printed on retry.', 'performant-pdf-invoices' ), self::number( $order ) ) );
+			self::send( $order );
 			return;
 		}
 
@@ -170,6 +208,61 @@ final class Automation {
 		self::save_failure( $order, $cause, $attempt );
 		if ( $attempt < self::MAX_ATTEMPTS ) {
 			self::schedule_retry( $order, $attempt + 1 );
+		}
+	}
+
+	/**
+	 * Whether the order's invoice is printed in the background instead of in this request. Only the request that places
+	 * the order defers; the choice is made before the email is built and kept for the request.
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private static function deferred( \WC_Order $order ): bool {
+		if ( ! self::placing_order() ) {
+			return false;
+		}
+		if ( isset( self::$deferred[ $order->get_id() ] ) ) {
+			return true;
+		}
+		/**
+		 * Whether to print this order's invoice in the background and send it in a follow-up email.
+		 *
+		 * @param bool      $defer False by default.
+		 * @param \WC_Order $order The order being placed.
+		 */
+		if ( ! apply_filters( 'perfpdf_defer_invoice', false, $order ) ) {
+			return false;
+		}
+		self::$deferred[ $order->get_id() ] = true;
+		return true;
+	}
+
+	/**
+	 * Queue the background print, one per order (Action Scheduler's `unique` flag ignores the arguments).
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private static function queue_print( \WC_Order $order ): void {
+		$args = array( $order->get_id() );
+		if ( function_exists( 'as_enqueue_async_action' ) && false === as_next_scheduled_action( self::PRINT_ACTION, $args, self::GROUP ) ) {
+			as_enqueue_async_action( self::PRINT_ACTION, $args, self::GROUP );
+		}
+	}
+
+	/**
+	 * Send the invoice in WooCommerce's "Order details" email, which attaches it, once per order.
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private static function send( \WC_Order $order ): void {
+		if ( '' !== $order->get_meta( self::SENT_META ) ) {
+			return;
+		}
+		$order->update_meta_data( self::SENT_META, time() );
+		$order->save();
+		$emails = WC()->mailer()->get_emails();
+		if ( isset( $emails['WC_Email_Customer_Invoice'] ) ) {
+			$emails['WC_Email_Customer_Invoice']->trigger( $order->get_id(), $order );
 		}
 	}
 

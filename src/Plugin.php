@@ -51,10 +51,11 @@ final class Plugin {
 		}
 
 		// Every request: orders change status and emails go out from the admin, checkout, webhooks and cron. Hooked
-		// by class name, so Automation loads only when one of these runs; no PDF code loads until an email outside
-		// checkout needs one (Must never 6).
+		// by class name, so Automation loads only when one of these runs; no PDF code loads until an email needs one,
+		// and never on a page load (Must never 6).
 		add_action( 'woocommerce_order_status_changed', array( Automation::class, 'status_changed' ), 10, 4 );
 		add_filter( 'woocommerce_email_attachments', array( Automation::class, 'attach' ), 10, 4 );
+		add_action( 'woocommerce_email_order_details', array( Automation::class, 'deferred_notice' ), 5, 4 );
 		add_action( 'perfpdf_print_invoice', array( Automation::class, 'print_invoice' ) );
 		add_action( 'perfpdf_retry_invoice', array( Automation::class, 'retry' ), 10, 2 );
 

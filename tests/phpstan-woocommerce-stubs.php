@@ -129,9 +129,27 @@ namespace {
 		public function get_formatted_address( array $args = array(), string $separator = '<br/>' ) {}
 	}
 
+	class WC_Email {
+		/** @var string */
+		public $id;
+		/**
+		 * @param int           $order_id Order ID.
+		 * @param WC_Order|bool $order    Order.
+		 * @return void
+		 */
+		public function trigger( $order_id, $order = false ) {}
+	}
+
+	class WC_Emails {
+		/** @return array<string, WC_Email> */
+		public function get_emails() {}
+	}
+
 	class WooCommerce {
 		/** @var WC_Countries */
 		public $countries;
+		/** @return WC_Emails */
+		public function mailer() {}
 	}
 
 	/** @return WooCommerce */

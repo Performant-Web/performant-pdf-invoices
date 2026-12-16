@@ -31,9 +31,9 @@ class AutomationTest extends WP_UnitTestCase {
 	private array $order_ids = array();
 
 	/**
-	 * Every wp_mail() call: recipient, subject and each attachment's name and bytes, read while it was sent.
+	 * Every wp_mail() call: recipient, subject, body and each attachment's name and bytes, read while it was sent.
 	 *
-	 * @var array<int, array{to: mixed, subject: string, attachments: array<string, string>}>
+	 * @var array<int, array{to: mixed, subject: string, message: string, attachments: array<string, string>}>
 	 */
 	private array $mails = array();
 
@@ -79,6 +79,7 @@ class AutomationTest extends WP_UnitTestCase {
 			$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			Automation::clean_up();
 		}
+		unset( $GLOBALS['wp_actions']['woocommerce_checkout_order_processed'], $GLOBALS['wp_actions']['woocommerce_store_api_checkout_order_processed'] );
 		set_current_screen( 'front' );
 		$this->order_ids = array();
 		parent::tear_down();
@@ -101,6 +102,7 @@ class AutomationTest extends WP_UnitTestCase {
 		$this->mails[] = array(
 			'to'          => $atts['to'],
 			'subject'     => (string) $atts['subject'],
+			'message'     => (string) $atts['message'],
 			'attachments' => $files,
 		);
 		return true;
@@ -138,40 +140,60 @@ class AutomationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * In the checkout request the invoice is issued, the email goes without it and the print is queued.
+	 * The order placed at checkout gets its invoice on the confirmation email, printed in that request.
 	 *
 	 * @dataProvider checkouts
 	 * @param string $hook The checkout's action.
 	 */
-	public function test_the_checkout_email_goes_without_the_pdf_and_the_print_is_queued( string $hook ) {
+	public function test_the_order_placed_at_checkout_gets_the_invoice_on_its_confirmation_email( string $hook ) {
+		$order = $this->order();
+		$this->placing_order( $hook );
+
+		$order->update_status( 'processing' );
+
+		$this->assertCount( 1, $this->mails );
+		$this->assertSame( array( 'invoice-1.pdf' ), array_keys( $this->mails[0]['attachments'] ) );
+		$this->assert_invoice_text( $this->mails[0]['attachments']['invoice-1.pdf'], '1' );
+		$this->assertStringNotContainsString( 'separate email', $this->mails[0]['message'] );
+		$this->assertCount( 0, $this->pending( Automation::PRINT_ACTION ), 'Nothing is left for the background.' );
+	}
+
+	/**
+	 * A deferred invoice: the email says it follows, the print is queued and sends it once.
+	 *
+	 * @dataProvider checkouts
+	 * @param string $hook The checkout's action.
+	 */
+	public function test_a_deferred_invoice_follows_in_a_separate_email_once( string $hook ) {
+		add_filter( 'perfpdf_defer_invoice', '__return_true' );
 		$order  = $this->order();
 		$prints = $this->count_prints();
-
-		$GLOBALS['wp_actions'][ $hook ] = 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- this request ran the checkout.
+		$this->placing_order( $hook );
 
 		$order->update_status( 'processing' );
 
 		$this->assertIsArray( Documents::get( $this->fresh( $order ) ) );
 		$this->assertCount( 1, $this->mails );
 		$this->assertSame( array(), $this->mails[0]['attachments'] );
-		$this->assertSame( 0, $prints->count, 'No PDF was printed in the checkout request.' );
+		$this->assertStringContainsString( 'Your PDF invoice will be sent in a separate email.', $this->mails[0]['message'] );
+		$this->assertSame( 0, $prints->count, 'No PDF was printed in the request.' );
 		$this->assertCount( 1, $this->pending( Automation::PRINT_ACTION ) );
 
 		unset( $GLOBALS['wp_actions'][ $hook ] );
 		do_action( 'perfpdf_print_invoice', $order->get_id() );
+		do_action( 'perfpdf_print_invoice', $order->get_id() );
 
-		$this->assertSame( 1, $prints->count );
 		$this->assertContains( 'PDF invoice 1 printed.', $this->notes( $order ) );
-		$this->assertCount( 1, $this->mails, 'The print sends no email.' );
-
-		$this->fresh( $order )->update_status( 'completed' );
+		$this->assertCount( 2, $this->mails, 'The follow-up email is sent once.' );
 		$this->assertSame( array( 'invoice-1.pdf' ), array_keys( $this->mails[1]['attachments'] ) );
 	}
 
-	public function test_a_front_end_page_load_counts_as_checkout() {
+	public function test_no_pdf_code_on_a_page_load_but_the_order_placing_request_is_not_one() {
 		set_current_screen( 'front' );
+		$this->assertTrue( Automation::on_page_load() );
 
-		$this->assertTrue( Automation::in_checkout_request() );
+		$this->placing_order( 'woocommerce_checkout_order_processed' );
+		$this->assertFalse( Automation::on_page_load() );
 	}
 
 	public function test_the_order_details_email_attaches_the_invoice_and_refund_cancel_failed_never_do() {
@@ -238,7 +260,7 @@ class AutomationTest extends WP_UnitTestCase {
 		$this->assertSame( 'Boom', $this->fresh( $order )->get_meta( Automation::FAILURE_META )['cause'] );
 	}
 
-	public function test_the_retry_clears_the_failure_without_an_email() {
+	public function test_a_successful_retry_clears_the_failure_and_sends_the_invoice_once() {
 		add_filter( 'perfpdf_template_path', array( $this, 'broken_template' ), 20 );
 		$order = $this->order();
 		$order->update_status( 'processing' );
@@ -246,10 +268,12 @@ class AutomationTest extends WP_UnitTestCase {
 		$this->mails = array();
 
 		do_action( 'perfpdf_retry_invoice', $order->get_id(), 1 );
+		do_action( 'perfpdf_retry_invoice', $order->get_id(), 1 );
 
 		$this->assertSame( '', $this->fresh( $order )->get_meta( Automation::FAILURE_META ) );
 		$this->assertContains( 'PDF invoice 1 printed on retry.', $this->notes( $order ) );
-		$this->assertSame( array(), $this->mails );
+		$this->assertCount( 1, $this->mails, 'The follow-up email is sent once.' );
+		$this->assertSame( array( 'invoice-1.pdf' ), array_keys( $this->mails[0]['attachments'] ) );
 	}
 
 	public function test_after_three_failed_retries_none_is_scheduled() {
@@ -308,6 +332,15 @@ class AutomationTest extends WP_UnitTestCase {
 		}
 		$this->assertStringContainsString( 'Invoice', $text );
 		$this->assertMatchesRegularExpression( '/\b' . preg_quote( $number, '/' ) . '\b/', $text );
+	}
+
+	/**
+	 * Make this request the one that placed the order, as the given checkout's action does.
+	 *
+	 * @param string $hook The checkout's action.
+	 */
+	private function placing_order( string $hook ): void {
+		$GLOBALS['wp_actions'][ $hook ] = 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- this request ran the checkout.
 	}
 
 	/**
