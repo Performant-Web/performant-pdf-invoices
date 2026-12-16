@@ -26,6 +26,13 @@ final class Storage {
 	private const LETTER_COUNTRIES = array( 'US', 'CA', 'MX', 'PH' );
 
 	/**
+	 * How long the last print took, in milliseconds, until take_print_ms() reads it.
+	 *
+	 * @var int|null
+	 */
+	private static ?int $last_print_ms = null;
+
+	/**
 	 * The PDF of the order's invoice.
 	 *
 	 * @param \WC_Order $order The order.
@@ -170,13 +177,26 @@ final class Storage {
 	 * @return string|\WP_Error
 	 */
 	public static function print( \WC_Order $order, array $data ) {
+		$start = hrtime( true );
 		try {
 			return Pdf::render( Template::html( $data ), self::paper( $data ) );
 		} catch ( PdfFailed $e ) {
 			self::log( $order, $e->getMessage(), 'Could not print the PDF for order %d: %s' );
 			/* translators: %s: the PDF engine's message. */
 			return new \WP_Error( 'perfpdf_print_failed', sprintf( __( 'the PDF could not be printed (%s).', 'performant-pdf-invoices' ), $e->getMessage() ) );
+		} finally {
+			self::$last_print_ms = (int) round( ( hrtime( true ) - $start ) / 1e6 );
 		}
+	}
+
+	/**
+	 * How long the last print took, in milliseconds, or null when nothing was printed since the last call: reading a
+	 * kept file is not a print, so Automation records only real print times (PrintTimes).
+	 */
+	public static function take_print_ms(): ?int {
+		$ms                  = self::$last_print_ms;
+		self::$last_print_ms = null;
+		return $ms;
 	}
 
 	/**

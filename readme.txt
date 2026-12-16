@@ -132,13 +132,15 @@ Filters:
 * `perfpdf_template_path( $path, $type, $data )`: use a different template file for a document type.
 * `perfpdf_number_format( $formatted, $n, $issued, $settings )`: change how an invoice number is printed.
 * `perfpdf_paper_size( $paper, $data )`: print on `A4` or `letter` paper.
-* `perfpdf_defer_invoice( $defer, $order )`: return true (the default is the "Make checkout invoices in the background" setting) to print the invoice of the order being placed in the background and send it in a separate email, instead of attaching it to the confirmation email.
+* `perfpdf_defer_invoice( $defer, $order )`: return true (the default is the "Make checkout invoices in the background" setting, or this site's recent prints being over budget) to print the invoice of the order being placed in the background and send it in a separate email, instead of attaching it to the confirmation email.
+* `perfpdf_defer_after_ms( $limit )`: the median print time in milliseconds (300) of the site's last five invoices over which the invoice of an order being placed is made in the background.
 * `perfpdf_background_line_threshold( $lines )`: the most lines (200) an invoice may have and still be made while an email is sent; larger ones are made in the background and sent in their own email.
 
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* Background PDFs: when this site's recent invoices took more than 300 ms to make (the median of the last five), the invoice of an order being placed is made in the background and follows in a separate email, so checkout stays fast. It switches back by itself when prints get faster. Copy diagnostics and Site Health show "Background PDFs" and the recent print median.
 * Status tab: "Waiting to be made in the background" lists the invoices still scheduled to be made in the background. An invoice that has waited more than 10 minutes is marked late, and the tab says what causes it (WordPress's scheduler, WP-Cron) and how to fix it.
 * Status tab: after a test print, "Last test PDF: N ms, M MB peak." shows under the button, so you can see how fast your invoices print. The print budget (SPEC §8) is now held by a test on typical, logo, Arabic, Chinese, packing-slip, 50-line and 200-line documents.
 * Personal data erasure: when WooCommerce is set to remove personal data from orders on request, invoices are kept unchanged as accounting records (the erasure report says so) and packing slips lose the customer's name, address and contact details.

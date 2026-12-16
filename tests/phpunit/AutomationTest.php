@@ -10,6 +10,7 @@ namespace Performant\PdfInvoices\Tests;
 
 use Performant\PdfInvoices\Automation;
 use Performant\PdfInvoices\Documents;
+use Performant\PdfInvoices\PrintTimes;
 use Performant\PdfInvoices\Sequence;
 use Performant\PdfInvoices\Settings;
 use WP_UnitTestCase;
@@ -54,6 +55,8 @@ class AutomationTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'WooCommerce is not installed in this test environment.' );
 		}
 		$this->mails = array();
+		// Real prints are recorded; a slow test machine must not make other tests defer.
+		delete_option( PrintTimes::OPTION );
 		add_filter( 'pre_wp_mail', array( $this, 'catch_mail' ), 10, 2 );
 		// The suite restores the hooks of before the first test, so WooCommerce's emails must hook themselves again.
 		foreach ( WC()->mailer()->get_emails() as $email ) {
@@ -75,6 +78,7 @@ class AutomationTest extends WP_UnitTestCase {
 				}
 			}
 			delete_option( Settings::OPTION );
+			delete_option( PrintTimes::OPTION );
 			$wpdb->query( 'DELETE FROM ' . Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			Automation::clean_up();
@@ -204,6 +208,69 @@ class AutomationTest extends WP_UnitTestCase {
 		unset( $GLOBALS['wp_actions']['woocommerce_checkout_order_processed'] );
 		$order->update_status( 'completed' );
 		$this->assertSame( array( 'invoice-1.pdf' ), array_keys( end( $this->mails )['attachments'] ) );
+	}
+
+	/**
+	 * Recent prints over budget defer the checkout invoice, as the setting does; within budget it is attached.
+	 *
+	 * @dataProvider recent_prints
+	 * @param int  $ms       Each of the three recorded print times.
+	 * @param bool $deferred Whether the invoice is deferred.
+	 */
+	public function test_recent_prints_over_budget_defer_the_checkout_invoice( int $ms, bool $deferred ) {
+		$order = $this->ten_line_order();
+		foreach ( array( $ms, $ms, $ms ) as $time ) {
+			PrintTimes::record( $time );
+		}
+		$this->placing_order( 'woocommerce_checkout_order_processed' );
+
+		$order->update_status( 'processing' );
+
+		$this->assertCount( 1, $this->mails );
+		if ( $deferred ) {
+			$this->assertSame( array(), $this->mails[0]['attachments'] );
+			$this->assertStringContainsString( 'Your PDF invoice will be sent in a separate email.', $this->mails[0]['message'] );
+			$this->assertCount( 1, $this->pending( Automation::PRINT_ACTION ) );
+			return;
+		}
+		$this->assertSame( array( 'invoice-1.pdf' ), array_keys( $this->mails[0]['attachments'] ) );
+		$this->assertCount( 0, $this->pending( Automation::PRINT_ACTION ) );
+	}
+
+	/**
+	 * Recorded print times and whether they defer.
+	 *
+	 * @return array<string, array{int, bool}>
+	 */
+	public static function recent_prints(): array {
+		return array(
+			'three of 500 ms' => array( 500, true ),
+			'three of 100 ms' => array( 100, false ),
+		);
+	}
+
+	public function test_the_background_setting_defers_a_ten_line_checkout_order() {
+		update_option( Settings::OPTION, array( 'background_invoices' => true ) );
+		$order = $this->ten_line_order();
+		$this->placing_order( 'woocommerce_store_api_checkout_order_processed' );
+
+		$order->update_status( 'processing' );
+
+		$this->assertSame( array(), $this->mails[0]['attachments'] );
+		$this->assertCount( 1, $this->pending( Automation::PRINT_ACTION ) );
+	}
+
+	public function test_each_real_print_is_recorded_and_a_kept_file_read_is_not() {
+		$order = $this->order();
+
+		$order->update_status( 'processing' );
+		$this->assertCount( 1, PrintTimes::all(), 'The print for the email was recorded.' );
+
+		$this->fresh( $order )->update_status( 'completed' );
+		$this->assertCount( 1, PrintTimes::all(), 'Reading the kept file is not a print.' );
+
+		do_action( 'perfpdf_print_invoice', $order->get_id() );
+		$this->assertCount( 1, PrintTimes::all() );
 	}
 
 	public function test_no_pdf_code_on_a_page_load_but_the_order_placing_request_is_not_one() {
@@ -403,6 +470,28 @@ class AutomationTest extends WP_UnitTestCase {
 	 */
 	private function notes( \WC_Order $order ): array {
 		return array_map( static fn( $note ) => (string) $note->content, wc_get_order_notes( array( 'order_id' => $order->get_id() ) ) );
+	}
+
+	/**
+	 * A pending order with ten lines, SPEC §8's typical invoice.
+	 */
+	private function ten_line_order(): \WC_Order {
+		$order = $this->order();
+		for ( $i = 2; $i <= 10; $i++ ) {
+			$item = new \WC_Order_Item_Product();
+			$item->set_props(
+				array(
+					'name'     => 'Pencil ' . $i,
+					'quantity' => 1,
+					'subtotal' => 2,
+					'total'    => 2,
+				)
+			);
+			$order->add_item( $item );
+		}
+		$order->calculate_totals( false );
+		$order->save();
+		return $order;
 	}
 
 	/**
