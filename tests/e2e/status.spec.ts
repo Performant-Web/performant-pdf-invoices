@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { seriousViolations } from './utils/axe';
+import { deleteOrders, orderWithInvoice } from './utils/orders';
 
 const SCREEN = 'admin.php?page=perfpdf&tab=status';
 
@@ -184,5 +185,47 @@ test.describe( 'Status tab', () => {
 		await expect( page.getByRole( 'table', { name: 'Issued invoices' } ) ).toBeVisible();
 		await expect( page.getByRole( 'table', { name: 'Packing slips' } ) ).toBeVisible();
 		expect( await seriousViolations( page ) ).toEqual( [] );
+	} );
+} );
+
+test.describe( 'Status tab: waiting to be made in the background', () => {
+	const JOB = 'perfpdf_print_invoice';
+	let orderId = 0;
+
+	test.beforeAll( () => {
+		orderId = orderWithInvoice( {
+			currency: 'EUR',
+			billing: { first_name: 'Greta', last_name: 'Wartend', country: 'DE' },
+			lines: [ { name: 'Notebook', total: '12.00' } ],
+		} );
+		// Due eleven minutes ago: late. Automation schedules this job in the same group (#23).
+		wp( 'eval', `as_schedule_single_action( time() - 11 * MINUTE_IN_SECONDS, '${ JOB }', array( ${ orderId } ), 'perfpdf' );` );
+	} );
+
+	test.afterAll( () => {
+		wp( 'eval', `as_unschedule_all_actions( '${ JOB }', null, 'perfpdf' );` );
+		deleteOrders( [ orderId ] );
+	} );
+
+	test( 'a late job is flagged, with its cause, a fix and a Learn more link', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
+		await expect( page.getByRole( 'heading', { name: 'Waiting to be made in the background' } ) ).toBeVisible();
+		const row = page
+			.getByRole( 'table', { name: 'Waiting to be made in the background' } )
+			.getByRole( 'row' )
+			.filter( { has: page.getByRole( 'link', { name: `#${ orderId }`, exact: true } ) } );
+		await expect( row ).toHaveCount( 1 );
+		await expect( row.locator( 'td' ).last() ).toHaveText( 'Late' );
+		const warning = page.locator( '.notice-warning' ).filter( { hasText: 'waited more than 10 minutes' } );
+		await expect( warning ).toContainText( 'Cause: background jobs run through WordPress' );
+		await expect( warning.getByRole( 'link', { name: 'Learn more' } ) ).toHaveAttribute( 'href', /developer\.wordpress\.org/ );
+		expect( await seriousViolations( page ) ).toEqual( [] );
+	} );
+
+	test( 'the warning is not shown on the Dashboard or the Plugins screen', async ( { admin, page } ) => {
+		for ( const screen of [ 'index.php', 'plugins.php' ] ) {
+			await admin.visitAdminPage( screen );
+			await expect( page.locator( '.notice-warning' ).filter( { hasText: 'waited more than 10 minutes' } ) ).toHaveCount( 0 );
+		}
 	} );
 } );
