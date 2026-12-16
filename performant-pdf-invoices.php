@@ -42,6 +42,7 @@ register_activation_hook( __FILE__, array( Performant\PdfInvoices\Plugin::class,
 // A new site of a network gets its sequence table here, after core's own tables (priority 10). Hooked at load,
 // not in Plugin::boot(), so it holds without WooCommerce too; the class loads only when a site is made.
 add_action( 'wp_initialize_site', array( Performant\PdfInvoices\Plugin::class, 'initialize_site' ), 11 );
+register_deactivation_hook( __FILE__, array( Performant\PdfInvoices\Plugin::class, 'deactivate' ) );
 
 // WooCommerce reads these before it initialises, so they can't wait for Plugin::boot(). We add nothing to
 // checkout (SPEC Must never 6), so block checkout is compatible by construction; order data goes through the

@@ -4,7 +4,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 
 | Spec | Checks |
 | --- | --- |
-| `lifecycle.spec.ts` | activate → every screen → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind (QUALITY §3.1) |
+| `lifecycle.spec.ts` | activate → every screen → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind (QUALITY §3.1): the leftover scan of options, user meta, order meta (posts and HPOS), cron, Action Scheduler, tables and uploads finds only the kept `_perfpdf_invoice`/`_perfpdf_packing_slip` meta and the PDF folder (SPEC §10). Uninstall runs as `wp plugin uninstall --skip-delete`, since the plugin folder is the developer's checkout |
 | `no-nags.spec.ts` | no notices from us outside our own screens: after activation, Dashboard, Posts, Pages, Media, Users, Plugins, Settings → General and WooCommerce → Home, Orders and Settings show no `.notice` naming "PDF Invoices" or carrying a `perfpdf` class or attribute |
 | `menus.spec.ts` | only the menu entry SPEC §7 declares: the admin menu as the administrator sees it, plugin inactive vs active, differs by WooCommerce → PDF Invoices (`page=perfpdf`) alone |
 | `no-outbound.spec.ts` | no server-side request to another host and no third-party browser request over activation, a settings save, "Create PDF invoice", the Status tab, a due cron run and the shop, product, cart and checkout pages. Each flow runs with the plugin inactive first; only what core and WooCommerce also do then is allowed, and nothing called from our code. `fixtures/outbound-logger.php` logs the requests as a must-use plugin, removed after the run |

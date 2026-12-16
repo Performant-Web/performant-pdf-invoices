@@ -104,6 +104,10 @@ This order note means "Create PDF invoice" failed, and the rest of the note says
 
 The PDF engine needs PHP's mbstring and dom extensions, and the Checks on the Status tab show this message (or the same one for dom) when one is missing. Ask your host to enable the extension; the check passes once it is on.
 
+= What does deleting the plugin remove? =
+
+Its settings, its numbering table, its temporary data and its scheduled tasks. Issued invoices stay on their orders, so if you install the plugin again the numbering continues where it stopped and no number is used twice. The stored PDF files stay too, unless you tick "Delete stored PDF files when the plugin is deleted" in the settings first. Invoices are accounting records: keep a copy before you tick it.
+
 = For developers: how do I change the invoice or packing slip template? =
 
 Copy `templates/invoice.php` or `templates/packing-slip.php` from the plugin to `woocommerce/pdf/invoice.php` or `woocommerce/pdf/packing-slip.php` in your child theme (or theme), and edit the copy. The child theme's copy wins over the parent theme's, and the theme's over the plugin's.
@@ -195,4 +199,5 @@ Filters:
 * Front-end pages no longer load the plugin's settings code when another plugin saves a new option.
 * Developer FAQ: how to override the invoice and packing slip templates from a theme, the version-1 keys of each, and the four filters.
 * FAQ: entries titled with the messages people search: letters shown as boxes, "Allowed memory size … exhausted", theme templates after an update, "PDF invoice not created: …" and the missing mbstring or dom extension.
+* Uninstall: deleting the plugin removes its settings, numbering table, temporary data and scheduled tasks on every site. Issued invoices stay on their orders, and the numbering continues from them after a reinstall. A new setting, off by default, also deletes the stored PDF files.
 * Every script prints: Hebrew and Arabic read right to left, with Arabic letters joined and table columns mirrored when your store's language is written right to left; Chinese, Japanese and Korean print with the bundled Droid Sans Fallback font. A character no bundled font has is written to the WooCommerce log (WooCommerce → Status → Logs, source performant-pdf-invoices), and the PDF is still printed.
