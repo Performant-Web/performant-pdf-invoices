@@ -6,7 +6,7 @@ made like this: an order reaching one of the invoice statuses (`Automation`), or
 screen's Order actions, builds the snapshot with `DocumentData::from_order()`; `Documents::issue()` takes a number from `Sequence` (formatted by
 `NumberFormat`) and saves the record once; when someone downloads it (`Download`, `Account`),
 `Storage::invoice_pdf()` gives the bytes, printing them from the record with `Template::html()` and
-`Pdf::render()` the first time. Admin screens are in [`Admin/`](Admin/README.md); the shared Copy diagnostics block
+`Pdf::render()` the first time. Admin screens are in [`Admin/`](Admin/README.md), our WooCommerce email in [`Emails/`](Emails/README.md); the shared Copy diagnostics block
 is in [`Diagnostics/`](Diagnostics/README.md).
 
 | Class | What it does | Hooks or public methods | Tests |
@@ -26,6 +26,7 @@ is in [`Diagnostics/`](Diagnostics/README.md).
 | `PackingSlips` | Gives an order its packing slip record (no number) on the configured statuses or on request, and prints it from the snapshot | `status_changed()` (`woocommerce_order_status_changed`), `create()`, `update()`, `get()`, `pdf()` | `PackingSlipsTest`, `PlaceOrderBudgetTest`; e2e `packing-slip` |
 | `Storage` | The issued invoice's PDF bytes, from the stored file or the snapshot; paper size (`perfpdf_paper_size`) | `invoice_pdf()`, `keep_invoice()`, `paper()`, `invoice_file()`, `base_dir()` | `StorageTest` |
 | `Automation` | Issues the invoice on the configured statuses and attaches it to the customer emails, the confirmation email at checkout included; deferred invoices and successful retries follow in a separate email; a failure never stops an email | `status_changed()` (`woocommerce_order_status_changed`), `attach()` (`woocommerce_email_attachments`), `deferred_notice()` (`woocommerce_email_order_details`), `print_invoice()` (`perfpdf_print_invoice`), `retry()` (`perfpdf_retry_invoice`), `on_page_load()`, `placing_order()`, `clean_up()` | `AutomationTest`; e2e `order-invoice` |
+| `Background` | Huge invoices (over 200 lines, `perfpdf_background_line_threshold`): no PDF on the email, printed by Action Scheduler and sent in the "invoice ready" email, once | `too_large()`, `defer()`, `run()` (`perfpdf_print_in_background`), `send_ready()`, `email_classes()` (`woocommerce_email_classes`) | `BackgroundTest` |
 | `Retention` | Keeps an invoice's PDF when its order is permanently deleted | `register()`, `order_deleted()`, `post_deleted()` | `RetentionTest` |
 | `Refunds` | Marks an invoice as (partly) refunded in separate meta, never the record | `mark()` (`woocommerce_order_refunded`), `unmark()` (`woocommerce_refund_deleted`), `marks()`, `label()` | `RefundsTest` |
 | `Download` | The signed `admin-post.php` URL that serves a PDF to staff or the order's customer | `register()`, `url()`, `handle()`, `response()`, `may_download()` | `DownloadTest`; e2e `download` |

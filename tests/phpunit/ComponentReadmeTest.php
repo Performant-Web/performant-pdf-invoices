@@ -10,7 +10,7 @@ namespace Performant\PdfInvoices\Tests;
 use WP_UnitTestCase;
 
 /**
- * Covers src/README.md, src/Admin/README.md and src/Diagnostics/README.md.
+ * Covers src/README.md, src/Admin/README.md, src/Diagnostics/README.md and src/Emails/README.md.
  */
 class ComponentReadmeTest extends WP_UnitTestCase {
 
@@ -24,6 +24,7 @@ class ComponentReadmeTest extends WP_UnitTestCase {
 			'src'             => array( '' ),
 			'src/Admin'       => array( 'Admin' ),
 			'src/Diagnostics' => array( 'Diagnostics' ),
+			'src/Emails'      => array( 'Emails' ),
 		);
 	}
 

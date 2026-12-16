@@ -133,6 +133,7 @@ Filters:
 * `perfpdf_number_format( $formatted, $n, $issued, $settings )`: change how an invoice number is printed.
 * `perfpdf_paper_size( $paper, $data )`: print on `A4` or `letter` paper.
 * `perfpdf_defer_invoice( $defer, $order )`: return true (the default is the "Make checkout invoices in the background" setting) to print the invoice of the order being placed in the background and send it in a separate email, instead of attaching it to the confirmation email.
+* `perfpdf_background_line_threshold( $lines )`: the most lines (200) an invoice may have and still be made while an email is sent; larger ones are made in the background and sent in their own email.
 
 == Changelog ==
 
@@ -143,6 +144,7 @@ Filters:
 * Document data: the snapshot of an order that invoices and packing slips are built from, with prices formatted in the order's currency at issue time. Developers can adjust it with the `perfpdf_document_data` filter.
 * Issued invoices are kept as PDF files in a protected uploads folder (the default), or printed from their issue-time snapshot each time when the store keeps no files. Letter paper for stores based in the US, Canada, Mexico and the Philippines, A4 elsewhere; developers can change it with the `perfpdf_paper_size` filter.
 * Automatic invoices: an order that reaches one of the invoice statuses gets its invoice, attached to the customer's processing, completed and on-hold emails and to the "Order details" email. The order placed at checkout gets its invoice on the confirmation email; when it is made in the background instead (the "Make checkout invoices in the background" setting, or the `perfpdf_defer_invoice` filter), the email says so and the invoice follows in a separate email. If a PDF fails, the email still goes out on time; the failure is logged and noted on the order, and the print is retried up to three times; a successful retry sends the invoice in a separate email, once.
+* Large orders: an invoice of more than 200 lines is never made while an email is being sent. The email goes out on time without it, the order is noted, and the invoice is made in the background and sent in a "Your invoice for order #…" email, which you can switch off under WooCommerce → Settings → Emails. Developers can change the size with the `perfpdf_background_line_threshold` filter.
 * Settings screen (WooCommerce → PDF Invoices): your shop's name, address, tax ID, logo, accent colour and footer text; the order statuses that create the invoice and the packing slip; the invoice number format and starting number; and whether to keep issued PDFs as files or rebuild them from a saved copy of the order's details.
 * Create PDF invoice: a new order action on the order screen gives the order its invoice number, date and a saved copy of its details, once. They never change afterwards, and a failed attempt takes no number. The result shows as an order note.
 * Status tab (WooCommerce → PDF Invoices → Status): every issued invoice, newest first, with its number, order, issue date, customer and total as they were when it was issued. An invoice whose saved record was changed outside the plugin is flagged.

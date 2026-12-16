@@ -58,6 +58,10 @@ final class Plugin {
 		add_action( 'woocommerce_email_order_details', array( Automation::class, 'deferred_notice' ), 5, 4 );
 		add_action( 'perfpdf_print_invoice', array( Automation::class, 'print_invoice' ) );
 		add_action( 'perfpdf_retry_invoice', array( Automation::class, 'retry' ), 10, 2 );
+		// Huge orders (#36): Action Scheduler runs the job from cron or an async request; PDF code loads only then.
+		// WooCommerce applies the email filter only when its mailer starts, so Background loads only then too.
+		add_action( 'perfpdf_print_in_background', array( Background::class, 'run' ) );
+		add_filter( 'woocommerce_email_classes', array( Background::class, 'email_classes' ) );
 
 		// Status changes happen in admin, cron, REST and payment requests alike. The class name is a string here,
 		// so PackingSlips loads only when an order's status changes, and it loads no PDF code then.
