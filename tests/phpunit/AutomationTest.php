@@ -112,6 +112,36 @@ class AutomationTest extends WP_UnitTestCase {
 		return true;
 	}
 
+	public function test_an_automatically_issued_invoice_is_noted_once_and_a_later_status_adds_no_note() {
+		$order = $this->order();
+
+		$order->update_status( 'processing' );
+
+		$this->assertCount( 1, $this->issued_notes( $this->fresh( $order ) ), 'The processing status issues and notes it.' );
+		$this->fresh( $order )->update_status( 'completed' );
+		$this->assertCount( 1, $this->issued_notes( $this->fresh( $order ) ), 'Completed finds the invoice and adds no second note.' );
+	}
+
+	public function test_an_invoice_that_cannot_be_numbered_is_not_noted_as_issued() {
+		global $wpdb;
+		$order = $this->order();
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		$wpdb->query( 'DROP TABLE ' . Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		add_filter( 'dbdelta_create_queries', '__return_empty_array' );
+
+		try {
+			$order->update_status( 'processing' );
+		} finally {
+			remove_filter( 'dbdelta_create_queries', '__return_empty_array' );
+			Sequence::install();
+		}
+
+		$notes = $this->notes( $this->fresh( $order ) );
+		$this->assertEmpty( $this->issued_notes( $this->fresh( $order ) ) );
+		$this->assertNotEmpty( preg_grep( '/^PDF invoice not created: /', $notes ) );
+	}
+
 	public function test_processing_then_completed_attach_the_same_invoice() {
 		$order = $this->order();
 
@@ -470,6 +500,16 @@ class AutomationTest extends WP_UnitTestCase {
 	 */
 	private function notes( \WC_Order $order ): array {
 		return array_map( static fn( $note ) => (string) $note->content, wc_get_order_notes( array( 'order_id' => $order->get_id() ) ) );
+	}
+
+	/**
+	 * The notes that say an invoice was issued.
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return string[]
+	 */
+	private function issued_notes( \WC_Order $order ): array {
+		return array_values( preg_grep( '/^PDF invoice \d+ issued\.$/', $this->notes( $order ) ) );
 	}
 
 	/**

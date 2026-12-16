@@ -367,17 +367,23 @@ final class Automation {
 	}
 
 	/**
-	 * Issue the order's invoice; on failure note why.
+	 * Issue the order's invoice; note why on failure, and that it was issued the first time it is.
 	 *
 	 * @param \WC_Order $order The order.
 	 * @return array<string, mixed>|null The record, or null when there is none.
 	 */
 	private static function issue( \WC_Order $order ): ?array {
-		$record = Documents::issue( $order );
+		// Only the request that creates the record notes it: later emails and statuses find it and stay quiet.
+		$had_record = null !== Documents::get( $order );
+		$record     = Documents::issue( $order );
 		if ( is_wp_error( $record ) ) {
 			/* translators: %s: why the invoice was not created. */
 			$order->add_order_note( sprintf( __( 'PDF invoice not created: %s', 'performant-pdf-invoices' ), $record->get_error_message() ) );
 			return null;
+		}
+		if ( ! $had_record ) {
+			/* translators: %s: the invoice number, as printed. Same string as Admin\OrderActions. */
+			$order->add_order_note( sprintf( __( 'PDF invoice %s issued.', 'performant-pdf-invoices' ), $record['formatted'] ) );
 		}
 		return $record;
 	}
