@@ -60,11 +60,13 @@ test.describe( 'Status tab', () => {
 			data: {
 				status: 'processing',
 				billing: { first_name: 'Erika', last_name: 'Statusfrau', country: 'DE', email: 'erika@example.com' },
+				shipping: { first_name: 'Lager', last_name: 'Statusfrau', address_1: 'Lagerweg 1', country: 'DE' },
 				fee_lines: [ { name: 'Consulting', total: '10.00' } ],
 			},
 		} ) ) as { id: number };
 		orderId = order.id;
 		wp( 'eval', `Performant\\PdfInvoices\\Documents::issue( wc_get_order( ${ orderId } ) );` );
+		wp( 'eval', `Performant\\PdfInvoices\\PackingSlips::create( wc_get_order( ${ orderId } ) );` );
 	} );
 
 	test.afterAll( async ( { requestUtils } ) => {
@@ -87,6 +89,21 @@ test.describe( 'Status tab', () => {
 		await expect( row.getByRole( 'cell' ).first() ).toHaveText( '1' );
 		await expect( row.getByRole( 'link' ) ).toHaveAttribute( 'href', new RegExp( `id=${ orderId }|post=${ orderId }` ) );
 		await page.screenshot( { path: test.info().outputPath( 'status-tab.png' ), fullPage: true } );
+		await page.context().close();
+	} );
+
+	test( 'a shop manager sees the packing slip', async ( { browser, baseURL } ) => {
+		const page = await logInAs( browser, baseURL!, users.shop_manager.username, password );
+		await page.goto( `/wp-admin/${ SCREEN }` );
+		const table = page.getByRole( 'table', { name: 'Packing slips' } );
+		await expect( page.getByRole( 'heading', { name: 'Packing slips' } ) ).toBeVisible();
+		const row = table.getByRole( 'row' ).filter( { hasText: 'Lager Statusfrau' } );
+		await expect( row ).toHaveCount( 1 );
+		await expect( row.getByRole( 'link' ) ).toHaveAttribute( 'href', new RegExp( `id=${ orderId }|post=${ orderId }` ) );
+		// The order has one fee and no products: a fee is not a line the packing slip ships.
+		await expect( row.getByRole( 'cell' ).last() ).toHaveText( '0' );
+		await expect( row.locator( 'time' ) ).toHaveAttribute( 'datetime', /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/ );
+		await page.locator( 'table.perfpdf-packing-slips' ).screenshot( { path: test.info().outputPath( 'status-packing-slips.png' ) } );
 		await page.context().close();
 	} );
 
@@ -150,6 +167,14 @@ test.describe( 'Status tab', () => {
 			reached = href;
 		}
 		expect( reached ).toMatch( new RegExp( `id=${ orderId }|post=${ orderId }` ) );
+
+		// Tab goes on past the invoices to the packing slip's order link.
+		let slip = '';
+		for ( let i = 0; i < 60 && ! slip.match( new RegExp( `id=${ orderId }|post=${ orderId }` ) ); i++ ) {
+			await page.keyboard.press( 'Tab' );
+			slip = await page.evaluate( () => ( document.activeElement?.closest( 'table.perfpdf-packing-slips' ) ? ( document.activeElement as HTMLAnchorElement ).href : '' ) );
+		}
+		expect( slip ).toMatch( new RegExp( `id=${ orderId }|post=${ orderId }` ) );
 		await page.keyboard.press( 'Enter' );
 		await expect( page ).toHaveURL( new RegExp( `id=${ orderId }|post=${ orderId }` ) );
 	} );
@@ -157,6 +182,7 @@ test.describe( 'Status tab', () => {
 	test( 'axe-core finds no serious or critical violation', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
 		await expect( page.getByRole( 'table', { name: 'Issued invoices' } ) ).toBeVisible();
+		await expect( page.getByRole( 'table', { name: 'Packing slips' } ) ).toBeVisible();
 		expect( await seriousViolations( page ) ).toEqual( [] );
 	} );
 } );
