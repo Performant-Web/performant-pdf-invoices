@@ -64,7 +64,7 @@ The leader (PDF Invoices & Packing Slips, 300k+, 5.0★) is excellent and well m
 - Document data: `DocumentData::from_order( $order, 'invoice'|'packing-slip', $shop )` returns the snapshot (version 1) that templates read and the issuer stores: shop, order, billing, shipping, lines and WooCommerce's totals rows, with money as `amount` (decimal string) plus `text` formatted for the order's currency at issue time; a packing slip has no amounts. Order CRUD getters only (HPOS on or off); shop settings and `tax_display` (`incl`/`excl`, defaulting to how the order's prices were entered) come in through `$shop`. Passes through `perfpdf_document_data`.
 
 ## 8. Performance budget
-- Page loads (the front end, cart, the checkout page, order-received): 0 bytes of our code, +0 queries. The place-order request prints the invoice; its added time is to be measured on the dev stack and recorded here (#23).
+- Page loads (the front end, cart, the checkout page, order-received): 0 bytes of our code, +0 queries. The place-order request prints the invoice: placing a typical 10-line order adds at most 300 ms (measured 74 ms median on the dev image, 2026-12-16; `tests/phpunit/PlaceOrderInvoiceBudgetTest.php`, #153).
 - Order status changes, in any request, the one that places the order included (Mike, 2026-12-15, on #24): the packing-slip record costs at most one read of `perfpdf_settings` and one order-meta write, and no PDF code. CI's budget step measures page loads only, so `tests/phpunit/PlaceOrderBudgetTest.php` counts this for an order placed through WooCommerce's checkout.
 - Generation: a typical 10-line invoice under 300 ms and under 32 MB peak on the most-common image; a 200-line order under 3 s.
 - Orders list with bulk actions: +2 queries or fewer.
