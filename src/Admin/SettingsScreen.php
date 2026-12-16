@@ -117,7 +117,8 @@ final class SettingsScreen {
 			// phpcs:disable WordPress.Security.NonceVerification.Recommended -- page numbers for read-only lists.
 			( new StatusScreen() )->render(
 				isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1,
-				isset( $_GET['paged_slips'] ) ? absint( $_GET['paged_slips'] ) : 1
+				isset( $_GET['paged_slips'] ) ? absint( $_GET['paged_slips'] ) : 1,
+				isset( $_GET['paged_failures'] ) ? absint( $_GET['paged_failures'] ) : 1
 			);
 			// phpcs:enable WordPress.Security.NonceVerification.Recommended
 			echo '</div>';

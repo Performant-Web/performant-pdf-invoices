@@ -71,6 +71,8 @@ final class Plugin {
 			( new Admin\OrderBox() )->register();
 			( new Admin\BulkActions() )->register();
 			( new Admin\TestPdf() )->register();
+			// By class name, so RetryAction loads only when a Retry is posted from the Status tab's Failures.
+			add_action( 'admin_post_perfpdf_retry', array( Admin\RetryAction::class, 'handle' ) );
 			// Listed under WooCommerce → Settings → Emails. Admin only: building the email reads its settings, a query
 			// a front-end load must not make (§8); Background::send_ready() builds it when it sends.
 			add_filter( 'woocommerce_email_classes', array( Background::class, 'email_classes' ) );

@@ -28,12 +28,15 @@ final class StatusScreen {
 	/**
 	 * Print the tab, with one page of each list.
 	 *
-	 * @param int $page       The invoices' page, from 1.
-	 * @param int $slips_page The packing slips' page, from 1.
+	 * @param int $page          The invoices' page, from 1.
+	 * @param int $slips_page    The packing slips' page, from 1.
+	 * @param int $failures_page The failures' page, from 1.
 	 */
-	public function render( int $page, int $slips_page = 1 ): void {
+	public function render( int $page, int $slips_page = 1, int $failures_page = 1 ): void {
 		TestPdf::notice();
+		RetryAction::notice();
 		( new StatusChecks() )->render();
+		StatusFailures::render( max( 1, $failures_page ) );
 		TestPdf::render();
 		$this->fonts();
 		$this->invoices( max( 1, $page ), max( 1, $slips_page ) );
@@ -60,8 +63,8 @@ final class StatusScreen {
 			__( 'Customer', 'performant-pdf-invoices' ),
 			__( 'Total', 'performant-pdf-invoices' ),
 		);
-		$this->table( 'perfpdf-status', __( 'Issued invoices', 'performant-pdf-invoices' ), $columns, $result->orders, array( $this, 'row' ) );
-		$this->pagination( 'paged', $page, (int) $result->max_num_pages, array( 'paged_slips' => $slips_page ), __( 'Issued invoices, pages', 'performant-pdf-invoices' ) );
+		self::table( 'perfpdf-status', __( 'Issued invoices', 'performant-pdf-invoices' ), $columns, $result->orders, array( $this, 'row' ) );
+		self::pagination( 'paged', $page, (int) $result->max_num_pages, array( 'paged_slips' => $slips_page ), __( 'Issued invoices, pages', 'performant-pdf-invoices' ) );
 	}
 
 	/**
@@ -83,8 +86,8 @@ final class StatusScreen {
 			__( 'Customer', 'performant-pdf-invoices' ),
 			__( 'Items', 'performant-pdf-invoices' ),
 		);
-		$this->table( 'perfpdf-packing-slips', __( 'Packing slips', 'performant-pdf-invoices' ), $columns, $result->orders, array( $this, 'slip_row' ) );
-		$this->pagination( 'paged_slips', max( 1, $page ), (int) $result->max_num_pages, array( 'paged' => $invoice_page ), __( 'Packing slips, pages', 'performant-pdf-invoices' ) );
+		self::table( 'perfpdf-packing-slips', __( 'Packing slips', 'performant-pdf-invoices' ), $columns, $result->orders, array( $this, 'slip_row' ) );
+		self::pagination( 'paged_slips', max( 1, $page ), (int) $result->max_num_pages, array( 'paged' => $invoice_page ), __( 'Packing slips, pages', 'performant-pdf-invoices' ) );
 	}
 
 	/**
@@ -96,7 +99,7 @@ final class StatusScreen {
 	 * @param array<int, mixed>         $orders  The orders.
 	 * @param callable(\WC_Order): void $row     Prints one row.
 	 */
-	private function table( string $name, string $caption, array $columns, array $orders, callable $row ): void {
+	public static function table( string $name, string $caption, array $columns, array $orders, callable $row ): void {
 		printf( '<table class="wp-list-table widefat fixed striped %s"><caption>%s</caption><thead><tr>', esc_attr( $name ), esc_html( $caption ) );
 		foreach ( $columns as $column ) {
 			echo '<th scope="col">' . esc_html( $column ) . '</th>';
@@ -142,17 +145,18 @@ final class StatusScreen {
 	 * The order query: orders with a record, newest first. HPOS reads the condition from meta_query only;
 	 * the posts store rejects meta_query but hands meta_key and meta_compare on to WP_Query.
 	 *
-	 * @param string $meta The record's meta key.
-	 * @param int    $page The page, from 1.
+	 * @param string $meta    The record's meta key.
+	 * @param int    $page    The page, from 1.
+	 * @param string $orderby `date` (the order's) or `modified` (its last save).
 	 * @return array<string, mixed>
 	 */
-	private static function query( string $meta, int $page ): array {
+	public static function query( string $meta, int $page, string $orderby = 'date' ): array {
 		$args = array(
 			'type'     => 'shop_order',
 			'limit'    => self::PER_PAGE,
 			'paged'    => $page,
 			'paginate' => true,
-			'orderby'  => 'date',
+			'orderby'  => $orderby,
 			'order'    => 'DESC',
 		);
 		if ( OrderUtil::custom_orders_table_usage_is_enabled() ) {
@@ -195,7 +199,7 @@ final class StatusScreen {
 			echo ' <strong class="perfpdf-refunded">' . esc_html( $refunded ) . '</strong>';
 		}
 		self::changed( $record );
-		echo '</td><td>' . $this->order_link( $order ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in order_link().
+		echo '</td><td>' . self::order_link( $order ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in order_link().
 		echo '<td>' . $this->issued( (string) ( $record['date'] ?? '' ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in issued().
 		echo '<td>' . esc_html( (string) ( $data['billing']['name'] ?? '' ) ) . '</td>';
 		echo '<td>' . esc_html( $this->total( $data ) ) . '</td></tr>';
@@ -212,7 +216,7 @@ final class StatusScreen {
 		$name   = (string) ( $data['shipping']['name'] ?? '' );
 		$name   = '' !== $name ? $name : (string) ( $data['billing']['name'] ?? '' );
 
-		echo '<tr><td>' . $this->order_link( $order ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in order_link().
+		echo '<tr><td>' . self::order_link( $order ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in order_link().
 		self::changed( $record );
 		echo '</td><td>' . $this->issued( (string) ( $record['date'] ?? '' ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in issued().
 		echo '<td>' . esc_html( $name ) . '</td>';
@@ -237,7 +241,7 @@ final class StatusScreen {
 	 * @param \WC_Order $order The order.
 	 * @return string Escaped markup.
 	 */
-	private function order_link( \WC_Order $order ): string {
+	public static function order_link( \WC_Order $order ): string {
 		return sprintf(
 			'<a href="%s">%s</a>',
 			esc_url( $order->get_edit_order_url() ),
@@ -287,7 +291,7 @@ final class StatusScreen {
 	 * @param array<string, int> $keep    The other list's parameter and page.
 	 * @param string             $label   The navigation's accessible name.
 	 */
-	private function pagination( string $param, int $current, int $total, array $keep, string $label ): void {
+	public static function pagination( string $param, int $current, int $total, array $keep, string $label ): void {
 		if ( $total < 2 ) {
 			return;
 		}
