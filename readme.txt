@@ -34,7 +34,7 @@ Performant PDF Invoices gives your WooCommerce orders a proper PDF invoice: numb
 
 * An issued invoice never changes. Its number, date and contents stay as they were on the day it was issued, whatever happens to the order later.
 * No gaps in invoice numbers, and no number used twice.
-* No PDF code on your shop's pages or in checkout. The plugin's PDF code loads only when a PDF is made, so it never slows checkout or holds up an order email.
+* No PDF code on your shop's pages. The shop, cart and checkout pages load none of it and make no extra database queries. The invoice is made once, when the order is placed, and a failed PDF never holds up an order email.
 * Template overrides in your theme keep working across updates, and the Status tab warns you when one needs a look.
 
 = What your invoice covers =
@@ -74,7 +74,7 @@ No. Numbers are taken in sequence in a single step, so two orders invoiced at th
 
 = Does the plugin slow down my shop or checkout? =
 
-No. None of the PDF code loads on your shop's pages or in the checkout request. It loads only in the request that makes or downloads a PDF.
+Your shop, cart and checkout pages load none of our PDF code and make no extra database queries. The invoice is made once, when the customer places the order, so it goes out with the confirmation email. On a slow server you can have it made in the background instead and sent in a separate email: tick "Make checkout invoices in the background" under WooCommerce → PDF Invoices.
 
 = Letters show as boxes (□) in my invoice PDF =
 
@@ -132,6 +132,7 @@ Filters:
 * `perfpdf_template_path( $path, $type, $data )`: use a different template file for a document type.
 * `perfpdf_number_format( $formatted, $n, $issued, $settings )`: change how an invoice number is printed.
 * `perfpdf_paper_size( $paper, $data )`: print on `A4` or `letter` paper.
+* `perfpdf_defer_invoice( $defer, $order )`: return true (the default is the "Make checkout invoices in the background" setting) to print the invoice of the order being placed in the background and send it in a separate email, instead of attaching it to the confirmation email.
 
 == Changelog ==
 
@@ -141,6 +142,7 @@ Filters:
 * Gap-free invoice numbering: an atomic sequence that holds under parallel orders, and the number format (prefix, suffix, padding, yearly reset).
 * Document data: the snapshot of an order that invoices and packing slips are built from, with prices formatted in the order's currency at issue time. Developers can adjust it with the `perfpdf_document_data` filter.
 * Issued invoices are kept as PDF files in a protected uploads folder (the default), or printed from their issue-time snapshot each time when the store keeps no files. Letter paper for stores based in the US, Canada, Mexico and the Philippines, A4 elsewhere; developers can change it with the `perfpdf_paper_size` filter.
+* Automatic invoices: an order that reaches one of the invoice statuses gets its invoice, attached to the customer's processing, completed and on-hold emails and to the "Order details" email. The order placed at checkout gets its invoice on the confirmation email; when it is made in the background instead (the "Make checkout invoices in the background" setting, or the `perfpdf_defer_invoice` filter), the email says so and the invoice follows in a separate email. If a PDF fails, the email still goes out on time; the failure is logged and noted on the order, and the print is retried up to three times; a successful retry sends the invoice in a separate email, once.
 * Settings screen (WooCommerce → PDF Invoices): your shop's name, address, tax ID, logo, accent colour and footer text; the order statuses that create the invoice and the packing slip; the invoice number format and starting number; and whether to keep issued PDFs as files or rebuild them from a saved copy of the order's details.
 * Create PDF invoice: a new order action on the order screen gives the order its invoice number, date and a saved copy of its details, once. They never change afterwards, and a failed attempt takes no number. The result shows as an order note.
 * Status tab (WooCommerce → PDF Invoices → Status): every issued invoice, newest first, with its number, order, issue date, customer and total as they were when it was issued. An invoice whose saved record was changed outside the plugin is flagged.

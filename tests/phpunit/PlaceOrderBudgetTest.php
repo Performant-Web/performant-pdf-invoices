@@ -8,6 +8,7 @@
 
 namespace Performant\PdfInvoices\Tests;
 
+use Performant\PdfInvoices\Automation;
 use Performant\PdfInvoices\PackingSlips;
 use Performant\PdfInvoices\Plugin;
 use WP_UnitTestCase;
@@ -32,6 +33,9 @@ class PlaceOrderBudgetTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'WooCommerce is not installed in this test environment.' );
 		}
 		wp_set_current_user( 0 );
+		// Automatic invoices (Automation) commit the suite's transaction when they issue; this test is not about them.
+		remove_action( 'woocommerce_order_status_changed', array( Automation::class, 'status_changed' ), 10 );
+		remove_filter( 'woocommerce_email_attachments', array( Automation::class, 'attach' ), 10 );
 		wc_load_cart();
 		WC()->cart->empty_cart();
 	}

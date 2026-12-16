@@ -33,7 +33,8 @@ test.describe( 'Order screen: Create PDF invoice', () => {
 			method: 'POST',
 			path: '/wc/v3/orders',
 			data: {
-				status: 'processing',
+				// On hold: not an invoice status by default, so the invoice is not issued automatically (Automation).
+				status: 'on-hold',
 				billing: { first_name: 'Erika', last_name: 'Mustermann', country: 'DE', email: 'erika@example.com' },
 				fee_lines: [ { name: 'Consulting', total: '10.00' } ],
 			},

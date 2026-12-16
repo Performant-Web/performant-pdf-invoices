@@ -7,6 +7,7 @@
 
 namespace Performant\PdfInvoices\Tests;
 
+use Performant\PdfInvoices\Automation;
 use Performant\PdfInvoices\Admin\OrderActions;
 use Performant\PdfInvoices\Admin\OrderBox;
 use Performant\PdfInvoices\Documents;
@@ -54,6 +55,9 @@ class PackingSlipsTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'WooCommerce is not installed in this test environment.' );
 		}
 		wp_set_current_user( 0 );
+		// Automatic invoices (Automation) commit the suite's transaction when they issue; this test is not about them.
+		remove_action( 'woocommerce_order_status_changed', array( Automation::class, 'status_changed' ), 10 );
+		remove_filter( 'woocommerce_email_attachments', array( Automation::class, 'attach' ), 10 );
 	}
 
 	public function test_an_order_moving_to_processing_gets_a_packing_slip_with_no_number() {

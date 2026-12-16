@@ -2,8 +2,8 @@
 
 The product code, one class per file under `Performant\PdfInvoices` (design: [SPEC §7](../SPEC.md#7-design)).
 `Plugin::boot()` hooks everything up; nothing here loads the PDF libraries on a front-end page load. An invoice is
-made like this: "Create PDF invoice" in the order screen's Order actions (issuing on an order status change is
-not built yet) builds the snapshot with `DocumentData::from_order()`; `Documents::issue()` takes a number from `Sequence` (formatted by
+made like this: an order reaching one of the invoice statuses (`Automation`), or "Create PDF invoice" in the order
+screen's Order actions, builds the snapshot with `DocumentData::from_order()`; `Documents::issue()` takes a number from `Sequence` (formatted by
 `NumberFormat`) and saves the record once; when someone downloads it (`Download`, `Account`),
 `Storage::invoice_pdf()` gives the bytes, printing them from the record with `Template::html()` and
 `Pdf::render()` the first time. Admin screens are in [`Admin/`](Admin/README.md); the shared Copy diagnostics block
@@ -25,6 +25,7 @@ is in [`Diagnostics/`](Diagnostics/README.md).
 | `Documents` | Issues an order's invoice record exactly once, and reads it | `issue()`, `get()` | `DocumentsTest`; e2e `order-invoice` |
 | `PackingSlips` | Gives an order its packing slip record (no number) on the configured statuses or on request, and prints it from the snapshot | `status_changed()` (`woocommerce_order_status_changed`), `create()`, `update()`, `get()`, `pdf()` | `PackingSlipsTest`, `PlaceOrderBudgetTest`; e2e `packing-slip` |
 | `Storage` | The issued invoice's PDF bytes, from the stored file or the snapshot; paper size (`perfpdf_paper_size`) | `invoice_pdf()`, `keep_invoice()`, `paper()`, `invoice_file()`, `base_dir()` | `StorageTest` |
+| `Automation` | Issues the invoice on the configured statuses and attaches it to the customer emails, the confirmation email at checkout included; deferred invoices and successful retries follow in a separate email; a failure never stops an email | `status_changed()` (`woocommerce_order_status_changed`), `attach()` (`woocommerce_email_attachments`), `deferred_notice()` (`woocommerce_email_order_details`), `print_invoice()` (`perfpdf_print_invoice`), `retry()` (`perfpdf_retry_invoice`), `on_page_load()`, `placing_order()`, `clean_up()` | `AutomationTest`; e2e `order-invoice` |
 | `Retention` | Keeps an invoice's PDF when its order is permanently deleted | `register()`, `order_deleted()`, `post_deleted()` | `RetentionTest` |
 | `Refunds` | Marks an invoice as (partly) refunded in separate meta, never the record | `mark()` (`woocommerce_order_refunded`), `unmark()` (`woocommerce_refund_deleted`), `marks()`, `label()` | `RefundsTest` |
 | `Download` | The signed `admin-post.php` URL that serves a PDF to staff or the order's customer | `register()`, `url()`, `handle()`, `response()`, `may_download()` | `DownloadTest`; e2e `download` |
