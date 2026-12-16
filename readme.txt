@@ -140,6 +140,7 @@ Filters:
 
 = 0.1.0 =
 * In development.
+* Automatic invoices add a private order note, "PDF invoice <number> issued.", once, as the manual "Create PDF invoice" action does.
 * Background PDFs: when this site's recent invoices took more than 300 ms to make (the median of the last five), the invoice of an order being placed is made in the background and follows in a separate email, so checkout stays fast. It switches back by itself when prints get faster. Copy diagnostics and Site Health show "Background PDFs" and the recent print median.
 * Status tab: "Waiting to be made in the background" lists the invoices still scheduled to be made in the background. An invoice that has waited more than 10 minutes is marked late, and the tab says what causes it (WordPress's scheduler, WP-Cron) and how to fix it.
 * Status tab: after a test print, "Last test PDF: N ms, M MB peak." shows under the button, so you can see how fast your invoices print. The print budget (SPEC §8) is now held by a test on typical, logo, Arabic, Chinese, packing-slip, 50-line and 200-line documents.
