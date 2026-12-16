@@ -15,7 +15,7 @@ use WP_UnitTestCase;
 require_once __DIR__ . '/PdfText.php';
 
 /**
- * Covers reading order (decision 3a), embedded fonts (3b), paper sizes, no remote fetch, failures and the §8 budget.
+ * Covers reading order (decision 3a), embedded fonts (3b), paper sizes, no remote fetch, failures and huge invoices (the §8 budget is PrintBudgetTest).
  */
 class PdfTest extends WP_UnitTestCase {
 
@@ -147,23 +147,20 @@ class PdfTest extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_a_10_line_invoice_is_within_the_budget() {
-		$html = Template::html( self::fixture( 'invoice-10-lines' ) );
-		Pdf::render( $html ); // Warm up: the first call loads the libraries and the font metrics.
-		Pdf::render( $html );
-		$stats = Pdf::last_stats();
+	/**
+	 * Huge invoices (#36) are printed in the background; their time and peak memory are reported, not budgeted.
+	 */
+	public function test_huge_invoices_report_their_time_and_memory() {
+		$fixture = self::fixture( 'invoice-200-lines' );
+		$base    = $fixture['lines'];
+		foreach ( array( 201, 1000 ) as $count ) {
+			$fixture['lines'] = array_slice( array_merge( ...array_fill( 0, (int) ceil( $count / count( $base ) ), $base ) ), 0, $count );
+			$pdf              = Pdf::render( Template::html( $fixture ) );
+			$stats            = Pdf::last_stats();
 
-		fwrite( STDERR, sprintf( "\n10-line invoice: %d ms, %.1f MB peak\n", $stats['ms'], $stats['peak_bytes'] / MB_IN_BYTES ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the measured numbers, for the PR.
-		$this->assertLessThan( 300, $stats['ms'] );
-		$this->assertLessThan( 32 * MB_IN_BYTES, $stats['peak_bytes'] );
-	}
-
-	public function test_a_200_line_invoice_is_within_the_budget() {
-		Pdf::render( Template::html( self::fixture( 'invoice-200-lines' ) ) );
-		$stats = Pdf::last_stats();
-
-		fwrite( STDERR, sprintf( "\n200-line invoice: %d ms, %.1f MB peak\n", $stats['ms'], $stats['peak_bytes'] / MB_IN_BYTES ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the measured numbers, for the PR.
-		$this->assertLessThan( 3000, $stats['ms'] );
+			fwrite( STDERR, sprintf( "\n%d-line invoice: %d ms, %.1f MB peak\n", $count, $stats['ms'], $stats['peak_bytes'] / MB_IN_BYTES ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the measured numbers, for the PR.
+			$this->assertStringStartsWith( '%PDF-', $pdf );
+		}
 	}
 
 	public function test_the_memory_limit_is_raised_through_its_filter() {

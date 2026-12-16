@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { seriousViolations } from './utils/axe';
+import { deleteOrders, orderWithInvoice } from './utils/orders';
 
 const SCREEN = 'admin.php?page=perfpdf&tab=status';
 
@@ -60,11 +61,13 @@ test.describe( 'Status tab', () => {
 			data: {
 				status: 'processing',
 				billing: { first_name: 'Erika', last_name: 'Statusfrau', country: 'DE', email: 'erika@example.com' },
+				shipping: { first_name: 'Lager', last_name: 'Statusfrau', address_1: 'Lagerweg 1', country: 'DE' },
 				fee_lines: [ { name: 'Consulting', total: '10.00' } ],
 			},
 		} ) ) as { id: number };
 		orderId = order.id;
 		wp( 'eval', `Performant\\PdfInvoices\\Documents::issue( wc_get_order( ${ orderId } ) );` );
+		wp( 'eval', `Performant\\PdfInvoices\\PackingSlips::create( wc_get_order( ${ orderId } ) );` );
 	} );
 
 	test.afterAll( async ( { requestUtils } ) => {
@@ -87,6 +90,21 @@ test.describe( 'Status tab', () => {
 		await expect( row.getByRole( 'cell' ).first() ).toHaveText( '1' );
 		await expect( row.getByRole( 'link' ) ).toHaveAttribute( 'href', new RegExp( `id=${ orderId }|post=${ orderId }` ) );
 		await page.screenshot( { path: test.info().outputPath( 'status-tab.png' ), fullPage: true } );
+		await page.context().close();
+	} );
+
+	test( 'a shop manager sees the packing slip', async ( { browser, baseURL } ) => {
+		const page = await logInAs( browser, baseURL!, users.shop_manager.username, password );
+		await page.goto( `/wp-admin/${ SCREEN }` );
+		const table = page.getByRole( 'table', { name: 'Packing slips' } );
+		await expect( page.getByRole( 'heading', { name: 'Packing slips' } ) ).toBeVisible();
+		const row = table.getByRole( 'row' ).filter( { hasText: 'Lager Statusfrau' } );
+		await expect( row ).toHaveCount( 1 );
+		await expect( row.getByRole( 'link' ) ).toHaveAttribute( 'href', new RegExp( `id=${ orderId }|post=${ orderId }` ) );
+		// The order has one fee and no products: a fee is not a line the packing slip ships.
+		await expect( row.getByRole( 'cell' ).last() ).toHaveText( '0' );
+		await expect( row.locator( 'time' ) ).toHaveAttribute( 'datetime', /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/ );
+		await page.locator( 'table.perfpdf-packing-slips' ).screenshot( { path: test.info().outputPath( 'status-packing-slips.png' ) } );
 		await page.context().close();
 	} );
 
@@ -150,6 +168,14 @@ test.describe( 'Status tab', () => {
 			reached = href;
 		}
 		expect( reached ).toMatch( new RegExp( `id=${ orderId }|post=${ orderId }` ) );
+
+		// Tab goes on past the invoices to the packing slip's order link.
+		let slip = '';
+		for ( let i = 0; i < 60 && ! slip.match( new RegExp( `id=${ orderId }|post=${ orderId }` ) ); i++ ) {
+			await page.keyboard.press( 'Tab' );
+			slip = await page.evaluate( () => ( document.activeElement?.closest( 'table.perfpdf-packing-slips' ) ? ( document.activeElement as HTMLAnchorElement ).href : '' ) );
+		}
+		expect( slip ).toMatch( new RegExp( `id=${ orderId }|post=${ orderId }` ) );
 		await page.keyboard.press( 'Enter' );
 		await expect( page ).toHaveURL( new RegExp( `id=${ orderId }|post=${ orderId }` ) );
 	} );
@@ -157,6 +183,49 @@ test.describe( 'Status tab', () => {
 	test( 'axe-core finds no serious or critical violation', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
 		await expect( page.getByRole( 'table', { name: 'Issued invoices' } ) ).toBeVisible();
+		await expect( page.getByRole( 'table', { name: 'Packing slips' } ) ).toBeVisible();
 		expect( await seriousViolations( page ) ).toEqual( [] );
+	} );
+} );
+
+test.describe( 'Status tab: waiting to be made in the background', () => {
+	const JOB = 'perfpdf_print_invoice';
+	let orderId = 0;
+
+	test.beforeAll( () => {
+		orderId = orderWithInvoice( {
+			currency: 'EUR',
+			billing: { first_name: 'Greta', last_name: 'Wartend', country: 'DE' },
+			lines: [ { name: 'Notebook', total: '12.00' } ],
+		} );
+		// Due eleven minutes ago: late. Automation schedules this job in the same group (#23).
+		wp( 'eval', `as_schedule_single_action( time() - 11 * MINUTE_IN_SECONDS, '${ JOB }', array( ${ orderId } ), 'perfpdf' );` );
+	} );
+
+	test.afterAll( () => {
+		wp( 'eval', `as_unschedule_all_actions( '${ JOB }', null, 'perfpdf' );` );
+		deleteOrders( [ orderId ] );
+	} );
+
+	test( 'a late job is flagged, with its cause, a fix and a Learn more link', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
+		await expect( page.getByRole( 'heading', { name: 'Waiting to be made in the background' } ) ).toBeVisible();
+		const row = page
+			.getByRole( 'table', { name: 'Waiting to be made in the background' } )
+			.getByRole( 'row' )
+			.filter( { has: page.getByRole( 'link', { name: `#${ orderId }`, exact: true } ) } );
+		await expect( row ).toHaveCount( 1 );
+		await expect( row.locator( 'td' ).last() ).toHaveText( 'Late' );
+		const warning = page.locator( '.notice-warning' ).filter( { hasText: 'waited more than 10 minutes' } );
+		await expect( warning ).toContainText( 'Cause: background jobs run through WordPress' );
+		await expect( warning.getByRole( 'link', { name: 'Learn more' } ) ).toHaveAttribute( 'href', /developer\.wordpress\.org/ );
+		expect( await seriousViolations( page ) ).toEqual( [] );
+	} );
+
+	test( 'the warning is not shown on the Dashboard or the Plugins screen', async ( { admin, page } ) => {
+		for ( const screen of [ 'index.php', 'plugins.php' ] ) {
+			await admin.visitAdminPage( screen );
+			await expect( page.locator( '.notice-warning' ).filter( { hasText: 'waited more than 10 minutes' } ) ).toHaveCount( 0 );
+		}
 	} );
 } );

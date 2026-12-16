@@ -26,6 +26,13 @@ final class Storage {
 	private const LETTER_COUNTRIES = array( 'US', 'CA', 'MX', 'PH' );
 
 	/**
+	 * How long the last print took, in milliseconds, until take_print_ms() reads it.
+	 *
+	 * @var int|null
+	 */
+	private static ?int $last_print_ms = null;
+
+	/**
 	 * The PDF of the order's invoice.
 	 *
 	 * @param \WC_Order $order The order.
@@ -118,11 +125,11 @@ final class Storage {
 	}
 
 	/**
-	 * Whether the snapshot is still the one the hash was taken of.
+	 * Whether the snapshot is still the one the hash was taken of. PackingSlips checks its records with it too.
 	 *
-	 * @param array<string, mixed> $record The invoice record.
+	 * @param array<string, mixed> $record An invoice or packing slip record.
 	 */
-	private static function intact( array $record ): bool {
+	public static function intact( array $record ): bool {
 		$json = is_array( $record['data'] ) ? wp_json_encode( $record['data'] ) : false;
 
 		return false !== $json && is_string( $record['hash'] ?? null ) && hash_equals( $record['hash'], hash( 'sha256', $json ) );
@@ -163,20 +170,33 @@ final class Storage {
 	}
 
 	/**
-	 * Print the document from its snapshot.
+	 * Print a document from its snapshot, without keeping it. PackingSlips prints with it too.
 	 *
 	 * @param \WC_Order            $order The order, for the log.
 	 * @param array<string, mixed> $data  The snapshot.
 	 * @return string|\WP_Error
 	 */
-	private static function print( \WC_Order $order, array $data ) {
+	public static function print( \WC_Order $order, array $data ) {
+		$start = hrtime( true );
 		try {
 			return Pdf::render( Template::html( $data ), self::paper( $data ) );
 		} catch ( PdfFailed $e ) {
 			self::log( $order, $e->getMessage(), 'Could not print the PDF for order %d: %s' );
 			/* translators: %s: the PDF engine's message. */
 			return new \WP_Error( 'perfpdf_print_failed', sprintf( __( 'the PDF could not be printed (%s).', 'performant-pdf-invoices' ), $e->getMessage() ) );
+		} finally {
+			self::$last_print_ms = (int) round( ( hrtime( true ) - $start ) / 1e6 );
 		}
+	}
+
+	/**
+	 * How long the last print took, in milliseconds, or null when nothing was printed since the last call: reading a
+	 * kept file is not a print, so Automation records only real print times (PrintTimes).
+	 */
+	public static function take_print_ms(): ?int {
+		$ms                  = self::$last_print_ms;
+		self::$last_print_ms = null;
+		return $ms;
 	}
 
 	/**

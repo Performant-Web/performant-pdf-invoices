@@ -16,6 +16,12 @@ if ( process.env.WP_STACK_DIR ) {
 	process.env.WP_PASSWORD = tests.users.administrator.password;
 }
 
+// The wordpress.org screenshots (tests/e2e/screenshots.spec.ts) run only when asked for with --grep @screenshots. The
+// workers inherit this from the runner, whose command line they don't see.
+if ( process.argv.some( ( arg ) => arg.includes( '@screenshots' ) ) ) {
+	process.env.PERFPDF_SCREENSHOTS = '1';
+}
+
 const baseURL = process.env.WP_BASE_URL || 'http://localhost:8889';
 
 // Google Chrome stable by default. bin/check runs inside the dev image, which has

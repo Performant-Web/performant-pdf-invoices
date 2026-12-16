@@ -131,6 +131,7 @@ final class Diagnostics {
 			__( 'Yearly reset', 'performant-pdf-invoices' ) => (bool) $s['yearly_reset'],
 			__( 'Starting number', 'performant-pdf-invoices' ) => (int) $s['start_number'],
 			__( 'Storage', 'performant-pdf-invoices' )   => (string) $s['storage'],
+			__( 'Background PDFs', 'performant-pdf-invoices' ) => $s['background_invoices'] ? 'on' : 'off',
 			__( 'Shop name', 'performant-pdf-invoices' ) => $set( $s['shop_name'] ),
 			__( 'Tax ID', 'performant-pdf-invoices' )    => $set( $s['tax_id'] ),
 			__( 'Logo', 'performant-pdf-invoices' )      => $set( $s['logo'] ),
@@ -161,6 +162,8 @@ final class Diagnostics {
 		$lines[ __( 'Documents folder', 'performant-pdf-invoices' ) ]         = $this->folder();
 		$lines[ __( 'Orders with an invoice', 'performant-pdf-invoices' ) ]   = $this->invoices();
 		$lines[ __( 'Orders with a failed PDF', 'performant-pdf-invoices' ) ] = $this->failures();
+		$median = PrintTimes::median();
+		$lines[ __( 'Recent print median', 'performant-pdf-invoices' ) ] = null === $median ? 'no prints yet' : $median . ' ms';
 		return $lines;
 	}
 

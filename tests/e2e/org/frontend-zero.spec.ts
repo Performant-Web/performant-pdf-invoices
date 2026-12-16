@@ -112,28 +112,42 @@ test.describe( 'Org pain suite: front end, +0 queries and 0 bytes (SPEC §8)', (
 		// next requests (Action Scheduler re-checks its migration, Jetpack's connection package refreshes
 		// a flag), whichever plugin changed. So both states are measured right after one toggle, and
 		// Jetpack's flag, which activating sets and deactivating clears, is cleared both times.
+		// Action Scheduler deletes its migration flag on any plugin's deactivation, and until its migration
+		// action runs again (from WP-Cron, at no set time) every front-end request makes ~8 more queries; so
+		// a state measured before or after that run differed by 8 on every page, at random (#88). The flag is
+		// put back to complete after each toggle, as the migration would set it, so both states run without it.
 		const net = wp( 'eval "echo is_multisite() ? \'--network\' : \'\';"' );
 		const toggle = ( action: 'activate' | 'deactivate' ) => {
 			wp( `plugin ${ action } performant-pdf-invoices ${ net }` );
 			testsCli( 'wp transient delete jetpack_connection_active_plugins_refresh >/dev/null 2>&1 || true' );
+			wp( 'option update action_scheduler_migration_status complete' );
 		};
+		// WP-Cron is off in the harness for both states (#88); events that fell due run here, before each
+		// state, so neither state's requests find work left over from before. A failed run fails the spec rather
+		// than measuring with events still pending; with nothing due, WP-CLI runs 0 events and exits 0.
+		const runDueCron = () => wp( 'cron event run --due-now' );
 		try {
 			toggle( 'deactivate' );
 			toggle( 'activate' );
+			runDueCron();
 			await measure( 'active' );
 			toggle( 'deactivate' );
+			runDueCron();
 			await measure( 'inactive' );
 		} finally {
 			wp( `plugin activate performant-pdf-invoices ${ net }` );
 		}
 
 		const all = samples();
+		// The raw log goes with the report, so a failure can be read without the check-logs artifact (#88).
+		await testInfo.attach( 'requests.jsonl', { body: all.map( ( s ) => JSON.stringify( s ) ).join( '\n' ), contentType: 'text/plain' } );
 		const of = ( state: string, name: Name ) => {
 			// The last line for a tag is the page itself, after any redirect.
 			const byTag = new Map( all.filter( ( s ) => s.tag.startsWith( `${ state }:${ name }:` ) ).map( ( s ) => [ s.tag, s ] ) );
 			const runs = [ ...byTag.values() ];
 			expect( runs, `the harness logged ${ RUNS } ${ state } requests for ${ setup.urls[ name ] }` ).toHaveLength( RUNS );
 			return {
+				samples: runs.map( ( s ) => s.queries ),
 				queries: median( runs.map( ( s ) => s.queries ) ),
 				queryMs: median( runs.map( ( s ) => s.query_ms ) ),
 				requestMs: median( runs.map( ( s ) => s.request_ms ) ),
@@ -157,8 +171,14 @@ test.describe( 'Org pain suite: front end, +0 queries and 0 bytes (SPEC §8)', (
 		console.log( `Medians of ${ RUNS } runs each:\n${ table.join( '\n' ) }` );
 		await testInfo.attach( 'frontend-zero.md', { body: table.join( '\n' ), contentType: 'text/markdown' } );
 
+		// Every page's medians and samples in the message, so one failure shows what moved and where (#88).
+		const perPage = results
+			.map( ( { name, on, off } ) => `${ name }: active ${ on.queries } [${ on.samples.join( ', ' ) }], inactive ${ off.queries } [${ off.samples.join( ', ' ) }]` )
+			.join( '\n' );
 		for ( const { name, on, off } of results ) {
-			expect.soft( on.queries, `SPEC §8, +0 queries on ${ setup.urls[ name ] }: ${ on.queries } active, ${ off.queries } inactive` ).toBe( off.queries );
+			expect
+				.soft( on.queries, `SPEC §8, +0 queries on ${ setup.urls[ name ] }: ${ on.queries } active, ${ off.queries } inactive. Query counts, median [samples]:\n${ perPage }\n` )
+				.toBe( off.queries );
 			expect.soft( on.files.filter( ( file ) => file.startsWith( 'vendor-prefixed/' ) ), `Must never 6, PDF code on ${ setup.urls[ name ] }` ).toEqual( [] );
 			expect
 				.soft(

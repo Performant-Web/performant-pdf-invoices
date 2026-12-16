@@ -1,0 +1,768 @@
+{
+	"version": 1,
+	"type": "invoice",
+	"document": {
+		"number": "INV-0050",
+		"date": "2026-12-01T10:15:00+00:00"
+	},
+	"shop": {
+		"name": "Fixture Coffee Roasters",
+		"address": [
+			"12 Bean Street",
+			"1011 AB Amsterdam",
+			"Netherlands"
+		],
+		"tax_id": "NL123456789B01",
+		"logo": 0,
+		"accent": "#1d6b52",
+		"footer": "Thank you for your order. Payment terms: 14 days."
+	},
+	"order": {
+		"id": 101,
+		"number": "1001",
+		"date": "2026-11-30T16:40:00+00:00",
+		"status": "completed",
+		"currency": "EUR",
+		"payment_method": "Bank transfer",
+		"customer_note": "Please leave at the door."
+	},
+	"billing": {
+		"name": "Zoë Müller",
+		"company": "Analytical Engines Ltd",
+		"address": [
+			"1 Babbage Road",
+			"London",
+			"SW1A 1AA",
+			"United Kingdom"
+		],
+		"email": "ada@example.test",
+		"phone": "+44 20 7946 0000"
+	},
+	"shipping": {
+		"name": "Ada Lovelace",
+		"company": "",
+		"address": [
+			"2 Difference Lane",
+			"London",
+			"SW1A 2AA",
+			"United Kingdom"
+		],
+		"method": "Flat rate"
+	},
+	"lines": [
+		{
+			"name": "Zoë Müller, Αθήνα, Москва",
+			"sku": "SKU-001",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "2.00",
+				"text": "2,00 €"
+			},
+			"total": {
+				"amount": "2.00",
+				"text": "2,00 €"
+			}
+		},
+		{
+			"name": "Product 002",
+			"sku": "SKU-002",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "3.00",
+				"text": "3,00 €"
+			},
+			"total": {
+				"amount": "3.00",
+				"text": "3,00 €"
+			}
+		},
+		{
+			"name": "Product 003",
+			"sku": "SKU-003",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "4.00",
+				"text": "4,00 €"
+			},
+			"total": {
+				"amount": "4.00",
+				"text": "4,00 €"
+			}
+		},
+		{
+			"name": "Product 004",
+			"sku": "SKU-004",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "5.00",
+				"text": "5,00 €"
+			},
+			"total": {
+				"amount": "5.00",
+				"text": "5,00 €"
+			}
+		},
+		{
+			"name": "Product 005",
+			"sku": "SKU-005",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "6.00",
+				"text": "6,00 €"
+			},
+			"total": {
+				"amount": "6.00",
+				"text": "6,00 €"
+			}
+		},
+		{
+			"name": "Product 006",
+			"sku": "SKU-006",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "7.00",
+				"text": "7,00 €"
+			},
+			"total": {
+				"amount": "7.00",
+				"text": "7,00 €"
+			}
+		},
+		{
+			"name": "Product 007",
+			"sku": "SKU-007",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "8.00",
+				"text": "8,00 €"
+			},
+			"total": {
+				"amount": "8.00",
+				"text": "8,00 €"
+			}
+		},
+		{
+			"name": "Product 008",
+			"sku": "SKU-008",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "9.00",
+				"text": "9,00 €"
+			},
+			"total": {
+				"amount": "9.00",
+				"text": "9,00 €"
+			}
+		},
+		{
+			"name": "Product 009",
+			"sku": "SKU-009",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "10.00",
+				"text": "10,00 €"
+			},
+			"total": {
+				"amount": "10.00",
+				"text": "10,00 €"
+			}
+		},
+		{
+			"name": "Product 010",
+			"sku": "SKU-010",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "11.00",
+				"text": "11,00 €"
+			},
+			"total": {
+				"amount": "11.00",
+				"text": "11,00 €"
+			}
+		},
+		{
+			"name": "Product 011",
+			"sku": "SKU-011",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "12.00",
+				"text": "12,00 €"
+			},
+			"total": {
+				"amount": "12.00",
+				"text": "12,00 €"
+			}
+		},
+		{
+			"name": "Product 012",
+			"sku": "SKU-012",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "13.00",
+				"text": "13,00 €"
+			},
+			"total": {
+				"amount": "13.00",
+				"text": "13,00 €"
+			}
+		},
+		{
+			"name": "Product 013",
+			"sku": "SKU-013",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "14.00",
+				"text": "14,00 €"
+			},
+			"total": {
+				"amount": "14.00",
+				"text": "14,00 €"
+			}
+		},
+		{
+			"name": "Product 014",
+			"sku": "SKU-014",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "15.00",
+				"text": "15,00 €"
+			},
+			"total": {
+				"amount": "15.00",
+				"text": "15,00 €"
+			}
+		},
+		{
+			"name": "Product 015",
+			"sku": "SKU-015",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "16.00",
+				"text": "16,00 €"
+			},
+			"total": {
+				"amount": "16.00",
+				"text": "16,00 €"
+			}
+		},
+		{
+			"name": "Product 016",
+			"sku": "SKU-016",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "17.00",
+				"text": "17,00 €"
+			},
+			"total": {
+				"amount": "17.00",
+				"text": "17,00 €"
+			}
+		},
+		{
+			"name": "Product 017",
+			"sku": "SKU-017",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "18.00",
+				"text": "18,00 €"
+			},
+			"total": {
+				"amount": "18.00",
+				"text": "18,00 €"
+			}
+		},
+		{
+			"name": "Product 018",
+			"sku": "SKU-018",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "19.00",
+				"text": "19,00 €"
+			},
+			"total": {
+				"amount": "19.00",
+				"text": "19,00 €"
+			}
+		},
+		{
+			"name": "Product 019",
+			"sku": "SKU-019",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "20.00",
+				"text": "20,00 €"
+			},
+			"total": {
+				"amount": "20.00",
+				"text": "20,00 €"
+			}
+		},
+		{
+			"name": "Product 020",
+			"sku": "SKU-020",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "21.00",
+				"text": "21,00 €"
+			},
+			"total": {
+				"amount": "21.00",
+				"text": "21,00 €"
+			}
+		},
+		{
+			"name": "Product 021",
+			"sku": "SKU-021",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "22.00",
+				"text": "22,00 €"
+			},
+			"total": {
+				"amount": "22.00",
+				"text": "22,00 €"
+			}
+		},
+		{
+			"name": "Product 022",
+			"sku": "SKU-022",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "23.00",
+				"text": "23,00 €"
+			},
+			"total": {
+				"amount": "23.00",
+				"text": "23,00 €"
+			}
+		},
+		{
+			"name": "Product 023",
+			"sku": "SKU-023",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "24.00",
+				"text": "24,00 €"
+			},
+			"total": {
+				"amount": "24.00",
+				"text": "24,00 €"
+			}
+		},
+		{
+			"name": "Product 024",
+			"sku": "SKU-024",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "25.00",
+				"text": "25,00 €"
+			},
+			"total": {
+				"amount": "25.00",
+				"text": "25,00 €"
+			}
+		},
+		{
+			"name": "Product 025",
+			"sku": "SKU-025",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "26.00",
+				"text": "26,00 €"
+			},
+			"total": {
+				"amount": "26.00",
+				"text": "26,00 €"
+			}
+		},
+		{
+			"name": "Product 026",
+			"sku": "SKU-026",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "27.00",
+				"text": "27,00 €"
+			},
+			"total": {
+				"amount": "27.00",
+				"text": "27,00 €"
+			}
+		},
+		{
+			"name": "Product 027",
+			"sku": "SKU-027",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "28.00",
+				"text": "28,00 €"
+			},
+			"total": {
+				"amount": "28.00",
+				"text": "28,00 €"
+			}
+		},
+		{
+			"name": "Product 028",
+			"sku": "SKU-028",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "29.00",
+				"text": "29,00 €"
+			},
+			"total": {
+				"amount": "29.00",
+				"text": "29,00 €"
+			}
+		},
+		{
+			"name": "Product 029",
+			"sku": "SKU-029",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "30.00",
+				"text": "30,00 €"
+			},
+			"total": {
+				"amount": "30.00",
+				"text": "30,00 €"
+			}
+		},
+		{
+			"name": "Product 030",
+			"sku": "SKU-030",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "31.00",
+				"text": "31,00 €"
+			},
+			"total": {
+				"amount": "31.00",
+				"text": "31,00 €"
+			}
+		},
+		{
+			"name": "Product 031",
+			"sku": "SKU-031",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "32.00",
+				"text": "32,00 €"
+			},
+			"total": {
+				"amount": "32.00",
+				"text": "32,00 €"
+			}
+		},
+		{
+			"name": "Product 032",
+			"sku": "SKU-032",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "33.00",
+				"text": "33,00 €"
+			},
+			"total": {
+				"amount": "33.00",
+				"text": "33,00 €"
+			}
+		},
+		{
+			"name": "Product 033",
+			"sku": "SKU-033",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "34.00",
+				"text": "34,00 €"
+			},
+			"total": {
+				"amount": "34.00",
+				"text": "34,00 €"
+			}
+		},
+		{
+			"name": "Product 034",
+			"sku": "SKU-034",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "35.00",
+				"text": "35,00 €"
+			},
+			"total": {
+				"amount": "35.00",
+				"text": "35,00 €"
+			}
+		},
+		{
+			"name": "Product 035",
+			"sku": "SKU-035",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "36.00",
+				"text": "36,00 €"
+			},
+			"total": {
+				"amount": "36.00",
+				"text": "36,00 €"
+			}
+		},
+		{
+			"name": "Product 036",
+			"sku": "SKU-036",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "37.00",
+				"text": "37,00 €"
+			},
+			"total": {
+				"amount": "37.00",
+				"text": "37,00 €"
+			}
+		},
+		{
+			"name": "Product 037",
+			"sku": "SKU-037",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "38.00",
+				"text": "38,00 €"
+			},
+			"total": {
+				"amount": "38.00",
+				"text": "38,00 €"
+			}
+		},
+		{
+			"name": "Product 038",
+			"sku": "SKU-038",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "39.00",
+				"text": "39,00 €"
+			},
+			"total": {
+				"amount": "39.00",
+				"text": "39,00 €"
+			}
+		},
+		{
+			"name": "Product 039",
+			"sku": "SKU-039",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "40.00",
+				"text": "40,00 €"
+			},
+			"total": {
+				"amount": "40.00",
+				"text": "40,00 €"
+			}
+		},
+		{
+			"name": "Product 040",
+			"sku": "SKU-040",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "41.00",
+				"text": "41,00 €"
+			},
+			"total": {
+				"amount": "41.00",
+				"text": "41,00 €"
+			}
+		},
+		{
+			"name": "Product 041",
+			"sku": "SKU-041",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "42.00",
+				"text": "42,00 €"
+			},
+			"total": {
+				"amount": "42.00",
+				"text": "42,00 €"
+			}
+		},
+		{
+			"name": "Product 042",
+			"sku": "SKU-042",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "43.00",
+				"text": "43,00 €"
+			},
+			"total": {
+				"amount": "43.00",
+				"text": "43,00 €"
+			}
+		},
+		{
+			"name": "Product 043",
+			"sku": "SKU-043",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "44.00",
+				"text": "44,00 €"
+			},
+			"total": {
+				"amount": "44.00",
+				"text": "44,00 €"
+			}
+		},
+		{
+			"name": "Product 044",
+			"sku": "SKU-044",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "45.00",
+				"text": "45,00 €"
+			},
+			"total": {
+				"amount": "45.00",
+				"text": "45,00 €"
+			}
+		},
+		{
+			"name": "Product 045",
+			"sku": "SKU-045",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "46.00",
+				"text": "46,00 €"
+			},
+			"total": {
+				"amount": "46.00",
+				"text": "46,00 €"
+			}
+		},
+		{
+			"name": "Product 046",
+			"sku": "SKU-046",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "47.00",
+				"text": "47,00 €"
+			},
+			"total": {
+				"amount": "47.00",
+				"text": "47,00 €"
+			}
+		},
+		{
+			"name": "Product 047",
+			"sku": "SKU-047",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "48.00",
+				"text": "48,00 €"
+			},
+			"total": {
+				"amount": "48.00",
+				"text": "48,00 €"
+			}
+		},
+		{
+			"name": "Product 048",
+			"sku": "SKU-048",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "49.00",
+				"text": "49,00 €"
+			},
+			"total": {
+				"amount": "49.00",
+				"text": "49,00 €"
+			}
+		},
+		{
+			"name": "Product 049",
+			"sku": "SKU-049",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "50.00",
+				"text": "50,00 €"
+			},
+			"total": {
+				"amount": "50.00",
+				"text": "50,00 €"
+			}
+		},
+		{
+			"name": "Product 050",
+			"sku": "SKU-050",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "51.00",
+				"text": "51,00 €"
+			},
+			"total": {
+				"amount": "51.00",
+				"text": "51,00 €"
+			}
+		}
+	],
+	"totals": [
+		{
+			"key": "cart_subtotal",
+			"label": "Subtotal:",
+			"value": "1325,00 €"
+		},
+		{
+			"key": "order_total",
+			"label": "Total:",
+			"value": "1325,00 €"
+		}
+	],
+	"locale": "en_GB",
+	"rtl": false
+}

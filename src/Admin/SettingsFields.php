@@ -33,6 +33,9 @@ final class SettingsFields {
 			'footer'                    => $this->field( 'shop', __( 'Footer text', 'performant-pdf-invoices' ), 'textarea' ),
 			'invoice_statuses'          => $this->field( 'documents', __( 'Create the invoice when an order becomes', 'performant-pdf-invoices' ), 'statuses', true ),
 			'packing_slip_statuses'     => $this->field( 'documents', __( 'Create the packing slip when an order becomes', 'performant-pdf-invoices' ), 'statuses', true ),
+			'background_invoices'       => $this->field( 'documents', __( 'Make checkout invoices in the background', 'performant-pdf-invoices' ), 'checkbox' ) + array(
+				'help' => __( 'The order confirmation email goes without the invoice and says it will follow; the invoice is sent in a separate email a few moments later. Turn this on if placing an order is slow on your hosting.', 'performant-pdf-invoices' ),
+			),
 			'prefix'                    => $this->field( 'numbers', __( 'Prefix', 'performant-pdf-invoices' ), 'text' ) + array( 'help' => $placeholders ),
 			'suffix'                    => $this->field( 'numbers', __( 'Suffix', 'performant-pdf-invoices' ), 'text' ) + array( 'help' => $placeholders ),
 			'padding'                   => $this->field( 'numbers', __( 'Digits', 'performant-pdf-invoices' ), 'number' ) + array(
