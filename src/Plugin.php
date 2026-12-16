@@ -58,6 +58,7 @@ final class Plugin {
 			( new Admin\SettingsScreen() )->register();
 			( new Admin\OrderActions() )->register();
 			( new Admin\OrderBox() )->register();
+			( new Admin\BulkActions() )->register();
 			( new Admin\TestPdf() )->register();
 			// Core applies debug_information only on Site Health → Info and its copy.
 			Admin\SiteHealthInfo::register();

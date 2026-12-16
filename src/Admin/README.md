@@ -6,8 +6,9 @@ on a front-end page. WooCommerce → PDF Invoices (`SettingsScreen`, `manage_woo
 (`SettingsFields` through the Settings API, saved by `Settings::sanitize()`), Status (`StatusChecks`, then
 `TestPdf`'s button, the Fonts table, then `StatusScreen`'s list of issued invoices) and Support (`SupportScreen`
 prints `Diagnostics::text()`). On the order screen, `OrderActions` issues an invoice through `Documents::issue()`
-and `OrderBox` shows it with its `Download` link. `SiteHealthInfo` adds the diagnostics to Site Health → Info.
-None of them loads PDF code except `TestPdf` (on its own request) and the Fonts table.
+and `OrderBox` shows it with its `Download` link. On the orders list, `BulkActions` prints the selected orders'
+invoices or packing slips as one PDF. `SiteHealthInfo` adds the diagnostics to Site Health → Info.
+None of them loads PDF code except `TestPdf` and `BulkActions` (on their own requests) and the Fonts table.
 
 | Class | What it does | Hooks or public methods | Tests |
 | --- | --- | --- | --- |
@@ -20,5 +21,6 @@ None of them loads PDF code except `TestPdf` (on its own request) and the Fonts 
 | `SiteHealthInfo` | Our section in Site Health → Info (`debug_information`) | `register()`, `add()` | `SiteHealthInfoTest` |
 | `OrderActions` | "Create PDF invoice" in the order screen's Order actions | `register()` (`woocommerce_order_actions`, `woocommerce_order_action_perfpdf_create_invoice`), `add()`, `create()` | `DocumentsTest`; e2e `order-invoice` |
 | `OrderBox` | The order screen's "PDF documents" box (HPOS and legacy) | `register()` (`add_meta_boxes`), `add()`, `render()` | `OrderBoxTest`; e2e `order-invoice` |
+| `BulkActions` | "PDF invoices" and "PDF packing slips" on the orders list (HPOS and legacy): one PDF from the records' snapshots, at most 50 orders | `register()` (`bulk_actions-*`, `handle_bulk_actions-*`, `admin_notices`), `add()`, `handle()`, `response()`, `combine()`, `notice()` | `BulkActionsTest`; e2e `bulk` |
 
 PHPUnit tests are in `tests/phpunit/<name>.php`; e2e specs in `tests/e2e/<name>.spec.ts`.
