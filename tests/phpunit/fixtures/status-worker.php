@@ -1,10 +1,10 @@
 <?php
 /**
  * Worker for StatusScreenTest: a fresh PHP process that renders the Status tab (or, with `settings`, the
- * Settings tab) and prints `ROWS <n>` and `VENDOR <yes|no>` (whether vendor-prefixed/autoload.php was loaded),
+ * Settings tab, or with `slips` the packing slip list alone) and prints `ROWS <n>` and `VENDOR <yes|no>` (whether vendor-prefixed/autoload.php was loaded),
  * so no other test's loading counts.
  *
- * Usage: php status-worker.php <wp-tests-config.php> <table prefix> [status|settings]
+ * Usage: php status-worker.php <wp-tests-config.php> <table prefix> [status|settings|slips]
  *
  * @package Performant\PdfInvoices
  */
@@ -54,6 +54,8 @@ if ( 'settings' === $perfpdf_tab ) {
 	$perfpdf_screen   = new Performant\PdfInvoices\Admin\SettingsScreen();
 	$perfpdf_screen->register_setting();
 	$perfpdf_screen->render();
+} elseif ( 'slips' === $perfpdf_tab ) {
+	( new Performant\PdfInvoices\Admin\StatusScreen() )->packing_slips( 1, 1 );
 } else {
 	( new Performant\PdfInvoices\Admin\StatusScreen() )->render( 1 );
 }

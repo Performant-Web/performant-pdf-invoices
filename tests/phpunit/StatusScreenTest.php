@@ -1,6 +1,6 @@
 <?php
 /**
- * The Status tab: every issued invoice, newest first, from its issue-time record (#27; F5, P5).
+ * The Status tab: every issued invoice and packing slip, newest first, from its record (#27, #39; F5, P5).
  *
  * @package Performant\PdfInvoices
  */
@@ -11,6 +11,7 @@ use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\PdfInvoices\Admin\SettingsScreen;
 use Performant\PdfInvoices\Admin\StatusScreen;
 use Performant\PdfInvoices\Documents;
+use Performant\PdfInvoices\PackingSlips;
 use Performant\PdfInvoices\Sequence;
 use Performant\PdfInvoices\Settings;
 use Performant\PdfInvoices\Storage;
@@ -55,7 +56,7 @@ class StatusScreenTest extends WP_UnitTestCase {
 
 	public function tear_down() {
 		global $wpdb;
-		unset( $_GET['tab'], $_GET['paged'], $GLOBALS['title'] );
+		unset( $_GET['tab'], $_GET['paged'], $_GET['paged_slips'], $GLOBALS['title'] );
 		if ( class_exists( 'WooCommerce' ) ) {
 			$this->delete_orders();
 			delete_option( Settings::OPTION );
@@ -154,6 +155,116 @@ class StatusScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Record changed', $rows[2] );
 	}
 
+	public function test_lists_packing_slips_newest_first_from_the_snapshot() {
+		$older = $this->with_slip( 'Anna Alt', '-2 days', 'Lager Annahme' );
+		$newer = $this->with_slip( 'Bernd Mittel', '-1 day' );
+		$this->order( 'No Slip', '-1 hour' );
+		$this->issued( 'Invoice Only', '-3 hours' );
+
+		$fresh = $this->fresh( $older );
+		$fresh->set_shipping_first_name( 'Renamed' );
+		$fresh->set_billing_first_name( 'Renamed' );
+		$fresh->save();
+
+		$html = $this->render();
+		$this->assertStringContainsString( '<h2>Packing slips</h2>', $html );
+		$this->assertStringContainsString( '<caption>Packing slips</caption>', $html );
+		$slips = $this->table( $html, 'perfpdf-packing-slips' );
+		$this->assertSame( 4, substr_count( $slips, '<th scope="col">' ) );
+		$rows = $this->rows( $slips );
+		$this->assertCount( 2, $rows );
+		foreach ( array( $newer, $older ) as $i => $order ) {
+			$record = PackingSlips::get( $this->fresh( $order ) );
+			$this->assertIsArray( $record );
+			$this->assertStringStartsWith( sprintf( '<tr><td><a href="%s">#%s</a>', esc_url( $order->get_edit_order_url() ), $order->get_order_number() ), $rows[ $i ] );
+			$local = ( new \DateTimeImmutable( $record['date'] ) )->setTimezone( new \DateTimeZone( self::TIMEZONE ) );
+			$utc   = ( new \DateTimeImmutable( $record['date'] ) )->format( 'Y-m-d\TH:i:s\Z' );
+			$this->assertStringContainsString( sprintf( '<td><time datetime="%s">%s</time></td>', $utc, $local->format( 'Y-m-d H:i' ) ), $rows[ $i ] );
+			$this->assertStringEndsWith( '<td>1</td></tr>', $rows[ $i ] );
+			$this->assertStringNotContainsString( 'Record changed', $rows[ $i ] );
+		}
+		// The shipping name when the snapshot has one, else the billing name; never the live order's.
+		$this->assertStringContainsString( '<td>Lager Annahme</td>', $rows[1] );
+		$this->assertStringContainsString( '<td>Bernd Mittel</td>', $rows[0] );
+		$this->assertStringNotContainsString( 'Renamed', $html );
+		// The invoice table lists the invoice only.
+		$this->assertCount( 1, $this->rows( $this->table( $html, 'perfpdf-status' ) ) );
+	}
+
+	public function test_an_edited_packing_slip_record_is_flagged() {
+		global $wpdb;
+		$order = $this->with_slip( 'Erika Mustermann', '-1 day' );
+		$this->with_slip( 'Untouched Person', '-2 days' );
+
+		$record = PackingSlips::get( $this->fresh( $order ) );
+
+		$record['data']['billing']['name'] = 'Someone Else';
+
+		$where = array(
+			OrderUtil::custom_orders_table_usage_is_enabled() ? 'order_id' : 'post_id' => $order->get_id(),
+			'meta_key' => PackingSlips::META, // phpcs:ignore WordPress.DB.SlowDBQuery
+		);
+		$wpdb->update( OrderUtil::get_table_for_order_meta(), array( 'meta_value' => maybe_serialize( $record ) ), $where ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery
+		wp_cache_flush();
+
+		$rows = $this->rows( $this->table( $this->render(), 'perfpdf-packing-slips' ) );
+		$this->assertCount( 2, $rows );
+		$this->assertStringContainsString( ' <strong class="perfpdf-changed" style="color:#d63638">Record changed outside the plugin</strong></td>', $rows[0] );
+		$this->assertStringNotContainsString( 'Record changed', $rows[1] );
+	}
+
+	public function test_with_no_packing_slips_the_empty_state_shows_and_the_invoices_are_listed() {
+		$this->issued( 'Invoice Only', '-1 day' );
+		$html = $this->render();
+		$this->assertStringContainsString( '<p>No packing slips yet. A packing slip is created when an order reaches a status you chose in Settings.</p>', $html );
+		$this->assertStringNotContainsString( 'perfpdf-packing-slips', $html );
+		$this->assertCount( 1, $this->rows( $this->table( $html, 'perfpdf-status' ) ) );
+	}
+
+	public function test_the_two_tables_page_independently() {
+		for ( $i = 21; $i > 0; $i-- ) {
+			$this->issued( "Invoice {$i}", "-{$i} hours" );
+			$this->with_slip( "Slip {$i}", "-{$i} days" );
+		}
+
+		$html = $this->render( 2, 1 );
+		$this->assertCount( 1, $this->rows( $this->table( $html, 'perfpdf-status' ) ) );
+		$this->assertCount( 20, $this->rows( $this->table( $html, 'perfpdf-packing-slips' ) ) );
+		// Each table's links change its own page and keep the other's.
+		$this->assertMatchesRegularExpression( '#href="[^"]*tab=status&\#0?38;paged=1"#', $html );
+		$this->assertMatchesRegularExpression( '#href="[^"]*tab=status&\#0?38;paged=2&\#0?38;paged_slips=2"#', $html );
+		$this->assertStringContainsString( 'aria-label="Packing slips, pages"', $html );
+
+		$html = $this->render( 1, 2 );
+		$this->assertCount( 20, $this->rows( $this->table( $html, 'perfpdf-status' ) ) );
+		$this->assertCount( 1, $this->rows( $this->table( $html, 'perfpdf-packing-slips' ) ) );
+	}
+
+	public function test_the_settings_screen_passes_both_pages() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		for ( $i = 21; $i > 0; $i-- ) {
+			$this->with_slip( "Slip {$i}", "-{$i} days" );
+		}
+		$_GET['tab']         = 'status';
+		$_GET['paged_slips'] = '2';
+		$GLOBALS['title']    = 'PDF Invoices'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- what admin-header.php sets.
+		ob_start();
+		( new SettingsScreen() )->render();
+		$html = (string) ob_get_clean();
+		$this->assertCount( 1, $this->rows( $this->table( $html, 'perfpdf-packing-slips' ) ) );
+	}
+
+	public function test_the_packing_slip_list_loads_no_pdf_code() {
+		global $wpdb;
+		$this->with_slip( 'Erika Mustermann', '-1 day' );
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the worker has its own connection.
+
+		// SPEC Must never 6: only the Fonts table on this tab loads the libraries, not the lists.
+		$out = $this->worker( 'slips' );
+		$this->assertStringContainsString( "ROWS 1\n", $out );
+		$this->assertStringContainsString( "VENDOR no\n", $out );
+	}
+
 	public function test_twenty_rows_a_page() {
 		for ( $i = 25; $i > 0; $i-- ) {
 			$this->issued( "Customer {$i}", "-{$i} hours" );
@@ -182,10 +293,16 @@ class StatusScreenTest extends WP_UnitTestCase {
 			$newer = $this->issued( 'Newer Posts Person', '-1 day' );
 			$this->assertNotEmpty( get_post_meta( $newer->get_id(), Documents::META, true ), 'The order is stored as a post.' );
 
-			$rows = $this->rows( $this->render() );
+			$this->with_slip( 'Slip Posts Person', '-3 days' );
+
+			$html = $this->render();
+			$rows = $this->rows( $this->table( $html, 'perfpdf-status' ) );
 			$this->assertCount( 2, $rows );
 			$this->assertStringContainsString( 'Newer Posts Person', $rows[0] );
 			$this->assertStringContainsString( esc_url( $newer->get_edit_order_url() ), $rows[0] );
+			$slips = $this->rows( $this->table( $html, 'perfpdf-packing-slips' ) );
+			$this->assertCount( 1, $slips );
+			$this->assertStringContainsString( 'Slip Posts Person', $slips[0] );
 		} finally {
 			// Delete while their data store is still the one in use.
 			$this->delete_orders();
@@ -304,14 +421,26 @@ class StatusScreenTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The tab's list, as HTML.
+	 * The tab, as HTML.
 	 *
-	 * @param int $page The page.
+	 * @param int $page       The invoices' page.
+	 * @param int $slips_page The packing slips' page.
 	 */
-	private function render( int $page = 1 ): string {
+	private function render( int $page = 1, int $slips_page = 1 ): string {
 		ob_start();
-		( new StatusScreen() )->render( $page );
+		( new StatusScreen() )->render( $page, $slips_page );
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * One table of the tab, by its class.
+	 *
+	 * @param string $html The tab.
+	 * @param string $name perfpdf-status (invoices) or perfpdf-packing-slips.
+	 */
+	private function table( string $html, string $name ): string {
+		$this->assertSame( 1, preg_match( '#<table class="wp-list-table[^"]*' . $name . '">.*?</table>#s', $html, $table ), "No {$name} table." );
+		return $table[0];
 	}
 
 	/**
@@ -355,6 +484,27 @@ class StatusScreenTest extends WP_UnitTestCase {
 	private function issued( string $name, string $created ): \WC_Order {
 		$order = $this->order( $name, $created );
 		$this->assertIsArray( Documents::issue( $order ) );
+		return $order;
+	}
+
+	/**
+	 * An order with its packing slip created.
+	 *
+	 * @param string $name     Billing name.
+	 * @param string $created  When the order was created, relative to now.
+	 * @param string $shipping Shipping name, or '' for no shipping address.
+	 */
+	private function with_slip( string $name, string $created, string $shipping = '' ): \WC_Order {
+		$order = $this->order( $name, $created );
+		if ( '' !== $shipping ) {
+			list( $first, $last ) = explode( ' ', $shipping, 2 );
+			$order->set_shipping_first_name( $first );
+			$order->set_shipping_last_name( $last );
+			$order->set_shipping_address_1( 'Lagerstraße 1' );
+			$order->set_shipping_country( 'DE' );
+			$order->save();
+		}
+		$this->assertIsArray( PackingSlips::create( $order ) );
 		return $order;
 	}
 
