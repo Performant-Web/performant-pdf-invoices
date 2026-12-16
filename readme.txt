@@ -139,6 +139,7 @@ Filters:
 
 = 0.1.0 =
 * In development.
+* Personal data erasure: when WooCommerce is set to remove personal data from orders on request, invoices are kept unchanged as accounting records (the erasure report says so) and packing slips lose the customer's name, address and contact details.
 * Personal data: invoice and packing-slip records appear in WooCommerce's personal-data export (Tools → Export Personal Data) as they were issued, and the privacy policy suggestion says what is kept and why.
 * Default invoice and packing slip templates as HTML, overridable from the theme in `woocommerce/pdf/`.
 * Gap-free invoice numbering: an atomic sequence that holds under parallel orders, and the number format (prefix, suffix, padding, yearly reset).
