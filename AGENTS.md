@@ -44,7 +44,7 @@ Follow the factory's [`RISK.md`](https://github.com/Performant-Web/factory/blob/
 - Never change an issued invoice: corrections are credit notes or a new document (SPEC §5.1).
 - Never block or delay an order email because a PDF failed (SPEC §5.2).
 - Never produce a gap in invoice numbers or reuse one (SPEC §5.5).
-- Never load PDF code on front-end page loads or in the checkout request (SPEC §5.6).
+- Never load PDF code on front-end page loads: the shop, cart, the checkout page, order-received (SPEC §5.6). The request that places an order may print its invoice.
 - Never send data off the site. No telemetry, opt-in or not (factory#339). Support context comes from the Copy diagnostics block the user pastes.
 - Never push to `main`, add `lead-approved` or `mike-approved` yourself, or change CI to make a failing test pass.
 

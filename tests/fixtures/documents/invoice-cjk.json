@@ -2,11 +2,11 @@
 	"version": 1,
 	"type": "invoice",
 	"document": {
-		"number": "INV-0042",
+		"number": "INV-0013",
 		"date": "2026-12-01T10:15:00+00:00"
 	},
 	"shop": {
-		"name": "Fixture Coffee Roasters",
+		"name": "北京咖啡烘焙",
 		"address": [
 			"12 Bean Street",
 			"1011 AB Amsterdam",
@@ -22,37 +22,147 @@
 		"number": "1001",
 		"date": "2026-11-30T16:40:00+00:00",
 		"status": "completed",
-		"currency": "EUR",
+		"currency": "CNY",
 		"payment_method": "Bank transfer",
 		"customer_note": "Please leave at the door."
 	},
 	"billing": {
-		"name": "Ada Lovelace",
-		"company": "Analytical Engines Ltd",
+		"name": "王小明",
+		"company": "",
 		"address": [
-			"1 Babbage Road",
-			"London",
-			"SW1A 1AA",
-			"United Kingdom"
+			"朝阳区建国路88号",
+			"北京",
+			"中国"
 		],
 		"email": "ada@example.test",
 		"phone": "+44 20 7946 0000"
 	},
 	"shipping": {
-		"name": "Ada Lovelace",
+		"name": "王小明",
 		"company": "",
 		"address": [
-			"2 Difference Lane",
-			"London",
-			"SW1A 2AA",
-			"United Kingdom"
+			"朝阳区建国路88号",
+			"北京",
+			"中国"
 		],
 		"method": "Flat rate"
 	},
 	"lines": [
 		{
-			"name": "北京咖啡豆",
-			"sku": "CN-1",
+			"name": "咖啡豆 001",
+			"sku": "SKU-001",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "2.00",
+				"text": "2,00 €"
+			},
+			"total": {
+				"amount": "2.00",
+				"text": "2,00 €"
+			}
+		},
+		{
+			"name": "咖啡豆 002",
+			"sku": "SKU-002",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "3.00",
+				"text": "3,00 €"
+			},
+			"total": {
+				"amount": "3.00",
+				"text": "3,00 €"
+			}
+		},
+		{
+			"name": "咖啡豆 003",
+			"sku": "SKU-003",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "4.00",
+				"text": "4,00 €"
+			},
+			"total": {
+				"amount": "4.00",
+				"text": "4,00 €"
+			}
+		},
+		{
+			"name": "咖啡豆 004",
+			"sku": "SKU-004",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "5.00",
+				"text": "5,00 €"
+			},
+			"total": {
+				"amount": "5.00",
+				"text": "5,00 €"
+			}
+		},
+		{
+			"name": "咖啡豆 005",
+			"sku": "SKU-005",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "6.00",
+				"text": "6,00 €"
+			},
+			"total": {
+				"amount": "6.00",
+				"text": "6,00 €"
+			}
+		},
+		{
+			"name": "咖啡豆 006",
+			"sku": "SKU-006",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "7.00",
+				"text": "7,00 €"
+			},
+			"total": {
+				"amount": "7.00",
+				"text": "7,00 €"
+			}
+		},
+		{
+			"name": "咖啡豆 007",
+			"sku": "SKU-007",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "8.00",
+				"text": "8,00 €"
+			},
+			"total": {
+				"amount": "8.00",
+				"text": "8,00 €"
+			}
+		},
+		{
+			"name": "咖啡豆 008",
+			"sku": "SKU-008",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "9.00",
+				"text": "9,00 €"
+			},
+			"total": {
+				"amount": "9.00",
+				"text": "9,00 €"
+			}
+		},
+		{
+			"name": "咖啡豆 009",
+			"sku": "SKU-009",
 			"meta": [],
 			"quantity": 1,
 			"price": {
@@ -65,31 +175,17 @@
 			}
 		},
 		{
-			"name": "とうきょうブレンド",
-			"sku": "JP-1",
+			"name": "咖啡豆 010",
+			"sku": "SKU-010",
 			"meta": [],
 			"quantity": 1,
 			"price": {
-				"amount": "10.00",
-				"text": "10,00 €"
+				"amount": "11.00",
+				"text": "11,00 €"
 			},
 			"total": {
-				"amount": "10.00",
-				"text": "10,00 €"
-			}
-		},
-		{
-			"name": "서울 원두",
-			"sku": "KR-1",
-			"meta": [],
-			"quantity": 1,
-			"price": {
-				"amount": "10.00",
-				"text": "10,00 €"
-			},
-			"total": {
-				"amount": "10.00",
-				"text": "10,00 €"
+				"amount": "11.00",
+				"text": "11,00 €"
 			}
 		}
 	],
@@ -97,19 +193,14 @@
 		{
 			"key": "cart_subtotal",
 			"label": "Subtotal:",
-			"value": "114,00 €"
-		},
-		{
-			"key": "shipping",
-			"label": "Shipping:",
-			"value": "5,00 € via Flat rate"
+			"value": "65,00 €"
 		},
 		{
 			"key": "order_total",
 			"label": "Total:",
-			"value": "119,00 € (includes 20,66 € VAT)"
+			"value": "65,00 €"
 		}
 	],
-	"locale": "en_GB",
+	"locale": "zh_CN",
 	"rtl": false
 }

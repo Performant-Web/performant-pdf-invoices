@@ -176,7 +176,7 @@ class DownloadTest extends WP_UnitTestCase {
 		$order = $this->issued_order();
 		wp_set_current_user( self::$users['administrator'] );
 
-		$this->assertSame( 403, $this->ask( $order, 'packing-slip' )['status'] );
+		$this->assertSame( 403, $this->ask( $order, 'credit-note' )['status'] );
 	}
 
 	public function test_an_unknown_order_answers_like_someone_elses() {
@@ -278,7 +278,7 @@ class DownloadTest extends WP_UnitTestCase {
 		$order = $this->order();
 		wp_set_current_user( self::$users['administrator'] );
 
-		$this->assertSame( '<p>No invoice yet.</p>', $this->render_box( $order ) );
+		$this->assertStringStartsWith( '<p>No invoice yet.</p>', $this->render_box( $order ) );
 	}
 
 	public function test_the_order_box_is_on_both_order_screens() {

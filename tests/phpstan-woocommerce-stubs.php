@@ -95,6 +95,8 @@ namespace {
 		 * @return void
 		 */
 		public function update_meta_data( string $key, $value, int $meta_id = 0 ) {}
+		/** @return void */
+		public function delete_meta_data( string $key ) {}
 		/** @return int */
 		public function save() {}
 		/** @return int */
@@ -127,13 +129,99 @@ namespace {
 		public function get_formatted_address( array $args = array(), string $separator = '<br/>' ) {}
 	}
 
+	class WC_Email {
+		/** @var string */
+		public $id;
+		/** @var bool */
+		public $customer_email;
+		/** @var string */
+		public $title;
+		/** @var string */
+		public $description;
+		/** @var string */
+		public $template_base;
+		/** @var string */
+		public $template_html;
+		/** @var string */
+		public $template_plain;
+		/** @var array<string, string> */
+		public $placeholders;
+		/** @var mixed */
+		public $object;
+		/** @var string */
+		public $recipient;
+		/** @var string */
+		public $enabled;
+		public function __construct() {}
+		/** @return bool */
+		public function is_enabled() {}
+		/** @return void */
+		public function init_settings() {}
+		/** @return bool */
+		public function setup_locale() {}
+		/** @return bool */
+		public function restore_locale() {}
+		/** @return string */
+		public function get_recipient() {}
+		/** @return string */
+		public function get_subject() {}
+		/** @return string */
+		public function get_heading() {}
+		/** @return string */
+		public function get_content() {}
+		/** @return string */
+		public function get_headers() {}
+		/** @return string[] */
+		public function get_attachments() {}
+		/** @return string */
+		public function get_email_type() {}
+		/**
+		 * @param string   $to          Recipient.
+		 * @param string   $subject     Subject.
+		 * @param string   $message     Body.
+		 * @param string   $headers     Headers.
+		 * @param string[] $attachments Files.
+		 * @return bool
+		 */
+		public function send( $to, $subject, $message, $headers, $attachments ) {}
+		/**
+		 * @param int           $order_id Order ID.
+		 * @param WC_Order|bool $order    Order.
+		 * @return void
+		 */
+		public function trigger( $order_id, $order = false ) {}
+	}
+
+	class WC_Emails {
+		/** @return array<string, WC_Email> */
+		public function get_emails() {}
+	}
+
 	class WooCommerce {
 		/** @var WC_Countries */
 		public $countries;
+		/** @return WC_Emails */
+		public function mailer() {}
 	}
 
 	/** @return WooCommerce */
 	function WC() {}
+
+	/**
+	 * @param string               $template_name Template.
+	 * @param array<string, mixed> $args          Arguments.
+	 * @return string
+	 */
+	function wc_get_template_html( $template_name, $args = array(), $template_path = '', $default_path = '' ) {}
+
+	/** @return string */
+	function wc_get_page_permalink( string $page ) {}
+
+	/**
+	 * @param \WC_DateTime|null $date Date.
+	 * @return string
+	 */
+	function wc_format_datetime( $date, string $format = '' ) {}
 
 	/**
 	 * @param float|string $price Price.
@@ -183,11 +271,61 @@ namespace {
 		 * @param array<string, mixed> $context Context, with 'source'.
 		 * @return void
 		 */
+		public function info( $message, $context = array() );
+
+		/**
+		 * @param string               $message Message.
+		 * @param array<string, mixed> $context Context, with 'source'.
+		 * @return void
+		 */
 		public function warning( $message, $context = array() );
 	}
 
 	/** @return WC_Logger_Interface */
 	function wc_get_logger() {}
+
+	/**
+	 * Action Scheduler, bundled with WooCommerce.
+	 *
+	 * @param array<int, mixed> $args Arguments.
+	 * @return int
+	 */
+	function as_enqueue_async_action( string $hook, array $args = array(), string $group = '', bool $unique = false, int $priority = 10 ) {}
+
+	/**
+	 * @param array<int, mixed> $args Arguments.
+	 * @return int
+	 */
+	function as_schedule_single_action( int $timestamp, string $hook, array $args = array(), string $group = '', bool $unique = false, int $priority = 10 ) {}
+
+	/**
+	 * @param array<int, mixed>|null $args Arguments.
+	 * @return int|bool
+	 */
+	function as_next_scheduled_action( string $hook, ?array $args = null, string $group = '' ) {}
+
+	/**
+	 * @param array<string, mixed> $args Query arguments: group, status, per_page, orderby, order.
+	 * @return array<int, ActionScheduler_Action>
+	 */
+	function as_get_scheduled_actions( array $args = array() ) {}
+
+	class ActionScheduler_Store {
+		public const STATUS_PENDING = 'pending';
+	}
+
+	class ActionScheduler_Action {
+		/**
+		 * @return array<int|string, mixed>
+		 */
+		public function get_args() {}
+
+		public function get_schedule(): ActionScheduler_Schedule {}
+	}
+
+	class ActionScheduler_Schedule {
+		public function get_date(): ?\DateTime {}
+	}
 }
 
 namespace Automattic\WooCommerce\Utilities {

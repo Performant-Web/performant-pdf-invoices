@@ -5,7 +5,11 @@
 #   bin/check [--fast]   files changed against origin/main (committed or not):
 #                        PHPCS and PHPStan on them, PHPUnit for the changed
 #                        classes (the whole suite when the mapping is unclear),
-#                        one Playwright spec if admin UI files changed
+#                        the Playwright specs for the files changed (bin/check's table)
+#   bin/check --gate     what CI requires of a pull request before the plugin's
+#                        first release (factory DECISIONS row 111): everything
+#                        in --full, but only the Playwright specs changed
+#                        against the base; the whole suite runs nightly
 #   bin/check --full     everything: PHPUnit single site and multisite, the
 #                        query budget (wp profile), Plugin Check on the
 #                        distributable, every Playwright spec
@@ -28,8 +32,6 @@ cd "$ROOT"
 LOGS="${DEV_LOGS:-$ROOT/.check-logs}"
 PLUGIN=/var/www/html/wp-content/plugins/performant-pdf-invoices
 DEBUG_LOG=/var/www/html/wp-content/debug.log
-# The spec bin/check --fast runs when admin UI files change.
-UI_SPEC=tests/e2e/events.spec.ts
 
 MODE=fast
 BASE=origin/main
@@ -43,12 +45,13 @@ die() {
 }
 
 usage() {
-	sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--fast) MODE=fast ;;
+	--gate) MODE=gate ;;
 	--full) MODE=full ;;
 	--base)
 		[ $# -ge 2 ] || die "--base needs a git ref"
@@ -135,6 +138,30 @@ tests_for() {
 			echo "${t:-ALL}"
 			;;
 		*) echo ALL ;;
+		esac
+	done | sort -u
+}
+
+# The Playwright specs for the changed files, one per line, sorted and without
+# duplicates: bin/check --fast's table (#138). A changed spec runs itself.
+# check_specs reports a spec named here that isn't on disk, so the table can't
+# point at files that are gone without a red run.
+specs_for() {
+	local f
+	for f in "$@"; do
+		case "$f" in
+		tests/e2e/*.spec.ts) echo "$f" ;;
+		src/Admin/SettingsScreen.php | src/Admin/SettingsFields.php | assets/admin/settings.js)
+			echo tests/e2e/settings.spec.ts
+			;;
+		src/Admin/StatusScreen.php | src/Admin/StatusChecks.php) echo tests/e2e/status.spec.ts ;;
+		src/Admin/TestPdf.php) echo tests/e2e/status-test-pdf.spec.ts ;;
+		src/Admin/SupportScreen.php | assets/admin/support.js) echo tests/e2e/support.spec.ts ;;
+		src/Admin/OrderBox.php | src/Admin/OrderActions.php | src/Download.php | src/Account.php)
+			echo tests/e2e/download.spec.ts
+			;;
+		templates/*.php) echo tests/e2e/visual.spec.ts ;;
+		src/Admin/* | assets/* | tests/e2e/*) echo tests/e2e/smoke.spec.ts ;;
 		esac
 	done | sort -u
 }
@@ -233,6 +260,25 @@ check_e2e() {
 		# Traces, screenshots and videos for the failures.
 		dev shell "tar -C /tmp/perfcron-e2e -cf - test-results 2>/dev/null" </dev/null | tar -C "$LOGS" -xf - 2>/dev/null || true
 	fi
+}
+
+# check_specs [SPEC...]: the specs specs_for named, in one Playwright run. One
+# that isn't on disk fails the step by name; the others still run.
+check_specs() {
+	local spec
+	local -a found=()
+	if [ $# -eq 0 ]; then
+		skip Playwright "no admin UI files changed"
+		return 0
+	fi
+	for spec in "$@"; do
+		if [ -f "$spec" ]; then
+			found+=("$spec")
+		else
+			report FAIL Playwright "$spec is in bin/check's table but missing" 0
+		fi
+	done
+	[ ${#found[@]} -eq 0 ] || check_e2e "${found[@]}"
 }
 
 # SPEC §8's first budget, the part wp profile can measure: a front-end page
@@ -375,6 +421,18 @@ check_debug_log() {
 	fi
 }
 
+# --gate: the specs this change adds or edits, and no others. The whole suite is
+# the nightly's (dev-nightly.yml) and the release gate's.
+check_e2e_changed() {
+	local -a specs
+	mapfile -t specs < <(changed_files | grep -E '^tests/e2e/.*\.spec\.ts$' || true)
+	if [ ${#specs[@]} -gt 0 ]; then
+		check_e2e "${specs[@]}"
+	else
+		skip Playwright "no spec changed against $BASE; the whole suite runs nightly"
+	fi
+}
+
 # --- Run -------------------------------------------------------------------------
 
 main() {
@@ -388,14 +446,14 @@ main() {
 	mkdir -p "$LOGS"
 	offset="$(debug_log_size)"
 
-	if [ "$MODE" = full ]; then
+	if [ "$MODE" = full ] || [ "$MODE" = gate ]; then
 		check_phpcs
 		check_phpstan
 		check_phpunit "PHPUnit" phpunit.log ""
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
 		check_budget
 		check_plugin_check
-		check_e2e
+		if [ "$MODE" = gate ]; then check_e2e_changed; else check_e2e; fi
 	else
 		local -a changed php lintable analysable classes specs
 		mapfile -t changed < <(changed_files)
@@ -422,14 +480,8 @@ main() {
 			fi
 		fi
 
-		mapfile -t specs < <(printf '%s\n' "${changed[@]}" | grep -E '^tests/e2e/.*\.spec\.ts$' || true)
-		if [ ${#specs[@]} -gt 0 ]; then
-			check_e2e "${specs[0]}"
-		elif grep -qE '^(assets/|src/AdminScreens\.php$|tests/e2e/)' <<<"$(printf '%s\n' "${changed[@]}")"; then
-			check_e2e "$UI_SPEC"
-		else
-			skip Playwright "no admin UI files changed"
-		fi
+		mapfile -t specs < <(specs_for "${changed[@]}")
+		check_specs "${specs[@]}"
 	fi
 
 	check_debug_log "$offset"

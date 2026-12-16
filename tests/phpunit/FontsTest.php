@@ -68,12 +68,12 @@ class FontsTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_cjk_invoice_prints_every_name_with_the_fallback_embedded() {
-		$pdf  = Pdf::render( Template::html( RtlTest::fixture( 'invoice-cjk' ) ) );
+		$pdf  = Pdf::render( Template::html( RtlTest::fixture( 'invoice-cjk-fonts' ) ) );
 		$text = PdfText::extract( $pdf );
 		if ( null === $text ) {
 			$this->markTestSkipped( 'pdftotext is not in this dev image.' );
 		}
-		foreach ( RtlTest::expected( 'invoice-cjk' ) as $name ) {
+		foreach ( RtlTest::expected( 'invoice-cjk-fonts' ) as $name ) {
 			$this->assertStringContainsString( $name, $text );
 		}
 
@@ -110,7 +110,7 @@ class FontsTest extends WP_UnitTestCase {
 		$use    = static fn() => $logger;
 		add_filter( 'woocommerce_logging_class', $use );
 
-		$doc                     = RtlTest::fixture( 'invoice-cjk' );
+		$doc                     = RtlTest::fixture( 'invoice-cjk-fonts' );
 		$doc['lines'][0]['name'] = 'Smile 😀 mug 😀';
 		$pdf                     = Pdf::render( Template::html( $doc ), 'A4', 4242 );
 		remove_filter( 'woocommerce_logging_class', $use );

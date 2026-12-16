@@ -24,6 +24,11 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <title><?php echo esc_html( __( 'Packing slip', 'performant-pdf-invoices' ) . ' ' . $doc['order']['number'] ); ?></title>
+<?php if ( '' !== (string) $doc['shop']['name'] ) : ?>
+<meta name="author" content="<?php echo esc_attr( (string) $doc['shop']['name'] ); ?>">
+<?php endif; ?>
+<?php // Dompdf fills the PDF's Subject from "description"; it ignores name="subject". ?>
+<meta name="description" content="<?php echo esc_attr__( 'Packing slip', 'performant-pdf-invoices' ); ?>">
 <style>
 	@page { margin: 18mm 16mm; }
 	body { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 10pt; color: #222222; line-height: 1.4; margin: 0; }

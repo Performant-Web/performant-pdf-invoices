@@ -69,7 +69,7 @@ $perfpdf_set = array(
 	'invoice-200-lines' => array( 'invoice-200-lines', 'A4' ),
 	'invoice-hebrew'    => array( 'invoice-hebrew', 'A4' ),
 	'invoice-arabic'    => array( 'invoice-arabic', 'A4' ),
-	'invoice-cjk'       => array( 'invoice-cjk', 'A4' ),
+	'invoice-cjk-fonts' => array( 'invoice-cjk-fonts', 'A4' ),
 );
 
 foreach ( $perfpdf_set as $perfpdf_name => list( $perfpdf_fixture, $perfpdf_paper ) ) {

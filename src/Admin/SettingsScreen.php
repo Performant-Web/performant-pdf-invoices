@@ -114,8 +114,13 @@ final class SettingsScreen {
 		echo '<div class="wrap"><h1>' . esc_html( get_admin_page_title() ) . '</h1>';
 		$this->print_tabs( $tab );
 		if ( StatusScreen::TAB === $tab ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a page number for a read-only list.
-			( new StatusScreen() )->render( isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1 );
+			// phpcs:disable WordPress.Security.NonceVerification.Recommended -- page numbers for read-only lists.
+			( new StatusScreen() )->render(
+				isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1,
+				isset( $_GET['paged_slips'] ) ? absint( $_GET['paged_slips'] ) : 1,
+				isset( $_GET['paged_failures'] ) ? absint( $_GET['paged_failures'] ) : 1
+			);
+			// phpcs:enable WordPress.Security.NonceVerification.Recommended
 			echo '</div>';
 			return;
 		}

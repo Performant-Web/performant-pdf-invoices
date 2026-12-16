@@ -24,6 +24,8 @@ class OrderBoxTest extends WP_UnitTestCase {
 
 	private const WARNING = '<p class="notice notice-warning inline">Record changed outside the plugin, so no PDF can be made from it. Restore this order&#039;s record from a backup.</p>';
 
+	private const NO_SLIP = '<p>No packing slip yet.</p>';
+
 	/**
 	 * Orders made by the current test, deleted in tear_down().
 	 *
@@ -109,10 +111,10 @@ class OrderBoxTest extends WP_UnitTestCase {
 		$record = Documents::get( $changed );
 		$label  = sprintf( '<p>Invoice %s, %s</p>', $record['formatted'], wp_date( 'Y-m-d', (int) strtotime( $record['date'] ) ) );
 		$html   = $this->render( $changed );
-		$this->assertSame( $label . self::WARNING, $html );
+		$this->assertSame( $label . self::WARNING . self::NO_SLIP, $html );
 		$this->assertStringNotContainsString( '<a ', $html );
 
-		$this->assertSame( '<p>No invoice yet.</p>', $this->render( $none ) );
+		$this->assertSame( '<p>No invoice yet.</p>' . self::NO_SLIP, $this->render( $none ) );
 	}
 
 	/**

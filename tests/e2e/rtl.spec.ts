@@ -74,7 +74,7 @@ test.describe( 'Right-to-left and CJK documents', () => {
 		} );
 	}
 
-	test( 'invoice-cjk: as the reference', () => {
-		expect( firstPage( path.join( folder, 'invoice-cjk.pdf' ) ) ).toMatchSnapshot( 'invoice-cjk.png', TOLERANCE );
+	test( 'invoice-cjk-fonts: as the reference', () => {
+		expect( firstPage( path.join( folder, 'invoice-cjk-fonts.pdf' ) ) ).toMatchSnapshot( 'invoice-cjk-fonts.png', TOLERANCE );
 	} );
 } );

@@ -43,16 +43,51 @@ final class Plugin {
 		// On every request, since a gateway may refund from a webhook. Hooked by class name, so Refunds.php is
 		// loaded only when a refund is made, never on a front-end page load (SPEC §5.6).
 		add_action( 'woocommerce_order_refunded', array( Refunds::class, 'mark' ), 10, 2 );
+		add_action( 'woocommerce_refund_deleted', array( Refunds::class, 'unmark' ), 10, 2 );
+
+		// Orders are deleted from the admin screens and by WooCommerce's cron, never on a front-end page load (#66).
+		if ( is_admin() || wp_doing_cron() ) {
+			Retention::register();
+		}
+
+		// Every request: orders change status and emails go out from the admin, checkout, webhooks and cron. Hooked
+		// by class name, so Automation loads only when one of these runs; no PDF code loads until an email needs one,
+		// and never on a page load (Must never 6).
+		add_action( 'woocommerce_order_status_changed', array( Automation::class, 'status_changed' ), 10, 4 );
+		add_filter( 'woocommerce_email_attachments', array( Automation::class, 'attach' ), 10, 4 );
+		add_action( 'woocommerce_email_order_details', array( Automation::class, 'deferred_notice' ), 5, 4 );
+		add_action( 'perfpdf_print_invoice', array( Automation::class, 'print_invoice' ) );
+		add_action( 'perfpdf_retry_invoice', array( Automation::class, 'retry' ), 10, 2 );
+		// Huge orders (#36): Action Scheduler runs the job from cron or an async request; PDF code loads only then.
+		add_action( 'perfpdf_print_in_background', array( Background::class, 'run' ) );
+
+		// Status changes happen in admin, cron, REST and payment requests alike. The class name is a string here,
+		// so PackingSlips loads only when an order's status changes, and it loads no PDF code then.
+		add_action( 'woocommerce_order_status_changed', array( PackingSlips::class, 'status_changed' ), 10, 4 );
 
 		if ( is_admin() ) {
 			( new Admin\SettingsScreen() )->register();
 			( new Admin\OrderActions() )->register();
 			( new Admin\OrderBox() )->register();
+			( new Admin\BulkActions() )->register();
 			( new Admin\TestPdf() )->register();
+			// By class name, so RetryAction loads only when a Retry is posted from the Status tab's Failures.
+			add_action( 'admin_post_perfpdf_retry', array( Admin\RetryAction::class, 'handle' ) );
+			// Listed under WooCommerce → Settings → Emails. Admin only: building the email reads its settings, a query
+			// a front-end load must not make (§8); Background::send_ready() builds it when it sends.
+			add_filter( 'woocommerce_email_classes', array( Background::class, 'email_classes' ) );
 			// Core applies debug_information only on Site Health → Info and its copy.
 			Admin\SiteHealthInfo::register();
 			// admin-post.php is an admin request, so the route is never hooked on a front-end page load.
 			( new Download() )->register();
+			// Tools → Export Personal Data runs through admin-ajax.php, which is an admin request; the policy text is for
+			// Settings → Privacy. Both by class name, so PrivacyExporter loads only when one of them runs (#44).
+			add_filter( 'woocommerce_privacy_export_order_personal_data', array( PrivacyExporter::class, 'add_to_order' ), 10, 2 );
+			add_action( 'admin_init', array( PrivacyExporter::class, 'suggest_policy' ) );
+			// Tools → Erase Personal Data, and "Remove personal data" on the orders list, the same way (#45). Priority 20:
+			// after WooCommerce lists its erasers, so ours can go just before its order eraser.
+			add_filter( 'wp_privacy_personal_data_erasers', array( PrivacyEraser::class, 'register' ), 20 );
+			add_action( 'woocommerce_privacy_remove_order_personal_data', array( PrivacyEraser::class, 'order_data_removed' ) );
 		} else {
 			( new Account() )->register();
 		}
