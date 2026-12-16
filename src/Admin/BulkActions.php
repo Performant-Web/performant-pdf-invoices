@@ -15,36 +15,24 @@ use Performant\PdfInvoices\Storage;
 use Performant\PdfInvoices\Template;
 
 /**
- * Adds "PDF invoices" and "PDF packing slips" to WooCommerce's orders list, HPOS and legacy. The PDF holds each
- * order's document, printed from its record's snapshot (Must never 1), each on a new page, in the list's order.
- * Hooked from Plugin::boot() in admin requests only; registering adds no query to the list (SPEC §8). PDF code is
- * loaded only when an action is applied. Core and WooCommerce check the bulk form's nonce before the handler runs.
+ * Adds "PDF invoices" and "PDF packing slips" to the orders list, HPOS and legacy: each order's record, on its
+ * own page (Must never 1). Registering loads no PDF code or query (SPEC §8).
  */
 final class BulkActions {
 
-	public const INVOICES = 'perfpdf_bulk_invoices';
-
+	public const INVOICES      = 'perfpdf_bulk_invoices';
 	public const PACKING_SLIPS = 'perfpdf_bulk_packing_slips';
 
-	/**
-	 * Orders per PDF; larger runs are Pro (decided on #25).
-	 */
+	/** Orders per PDF; larger runs are Pro (decided on #25). */
 	public const LIMIT = 50;
 
-	/**
-	 * The user meta holding the notice for the next orders list. The current user's meta is already cached, so
-	 * reading it costs the list no query.
-	 */
+	/** The user meta holding the notice for the next orders list. */
 	public const NOTICE = 'perfpdf_bulk_notice';
 
-	/**
-	 * The orders list screens: HPOS, then legacy.
-	 */
+	/** The orders list screens: HPOS, then legacy. */
 	private const SCREENS = array( 'woocommerce_page_wc-orders', 'edit-shop_order' );
 
-	/**
-	 * Hook both orders lists and the notice.
-	 */
+	/** Hook both orders lists and the notice. */
 	public function register(): void {
 		foreach ( self::SCREENS as $screen ) {
 			add_filter( 'bulk_actions-' . $screen, array( $this, 'add' ) );
@@ -96,17 +84,19 @@ final class BulkActions {
 	}
 
 	/**
-	 * What the action answers, without sending it: 200 with the PDF, 403, or 303 (back to the list, with the
-	 * notice saved for it). A 200 may also save a notice, naming the orders skipped.
+	 * What the action answers, unsent: 200 with the PDF, 403, or 303 back to the list with its notice.
 	 *
 	 * @param string $action self::INVOICES or self::PACKING_SLIPS.
 	 * @param int[]  $ids    The selected order IDs, in the list's order.
 	 * @return array{status: int, headers: array<string, string>, body: string}
 	 */
 	public static function response( string $action, array $ids ): array {
-		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's capability for shop staff.
-		if ( ! current_user_can( 'edit_shop_orders' ) ) {
-			return self::answer( 403, __( 'You are not allowed to print these documents.', 'performant-pdf-invoices' ) );
+		if ( ! current_user_can( 'edit_shop_orders' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's shop staff capability.
+			return array(
+				'status'  => 403,
+				'headers' => array(),
+				'body'    => __( 'You are not allowed to print these documents.', 'performant-pdf-invoices' ),
+			);
 		}
 		$ids = array_values( array_unique( array_filter( $ids ) ) );
 		if ( count( $ids ) > self::LIMIT ) {
@@ -114,21 +104,11 @@ final class BulkActions {
 		}
 
 		$invoices = self::INVOICES === $action;
-		$docs     = array();
-		$skipped  = array();
-		foreach ( self::orders( $ids ) as $order ) {
-			$record = $invoices ? Documents::get( $order ) : PackingSlips::create( $order );
-			if ( is_array( $record ) && Storage::intact( $record ) ) {
-				$docs[] = $record['data'];
-			} elseif ( $invoices && null === $record ) {
-				$skipped[] = '#' . $order->get_order_number();
-			} else {
-				$cause = is_wp_error( $record ) ? $record->get_error_message() : __( 'a record no longer matches its hash.', 'performant-pdf-invoices' );
-				return self::failed( $order, $cause );
-			}
+		$found    = self::collect( $invoices, $ids );
+		if ( isset( $found['answer'] ) ) {
+			return $found['answer'];
 		}
-
-		if ( array() === $docs ) {
+		if ( array() === $found['docs'] ) {
 			return self::back(
 				$invoices
 					? __( 'None of the selected orders has an invoice yet.', 'performant-pdf-invoices' )
@@ -137,23 +117,13 @@ final class BulkActions {
 		}
 
 		try {
-			$pdf = Pdf::render( self::combine( $docs ), Storage::paper( $docs[0] ) );
+			$pdf = Pdf::render( self::combine( $found['docs'] ), Storage::paper( $found['docs'][0] ) );
 		} catch ( PdfFailed $e ) {
 			return self::failed( null, $e->getMessage() );
 		}
 
-		self::save_notice( self::skipped_notice( $skipped ) );
-		$name = ( $invoices ? 'invoices-' : 'packing-slips-' ) . gmdate( 'Y-m-d' ) . '.pdf';
-		return array(
-			'status'  => 200,
-			'headers' => array(
-				'Content-Type'           => 'application/pdf',
-				'Content-Disposition'    => 'inline; filename="' . $name . '"',
-				'X-Content-Type-Options' => 'nosniff',
-				'Cache-Control'          => 'private, no-store',
-			),
-			'body'    => $pdf,
-		);
+		self::save_notice( self::skipped_notice( $found['skipped'] ) );
+		return self::pdf_answer( ( $invoices ? 'invoices-' : 'packing-slips-' ) . gmdate( 'Y-m-d' ) . '.pdf', $pdf );
 	}
 
 	/**
@@ -164,11 +134,8 @@ final class BulkActions {
 		if ( null === $screen || ! in_array( $screen->id, self::SCREENS, true ) ) {
 			return;
 		}
-		$user = get_current_user_id();
-		if ( $user < 1 ) {
-			return;
-		}
-		$message = get_user_meta( $user, self::NOTICE, true );
+		$user    = get_current_user_id();
+		$message = $user > 0 ? get_user_meta( $user, self::NOTICE, true ) : '';
 		if ( ! is_string( $message ) || '' === $message ) {
 			return;
 		}
@@ -177,8 +144,7 @@ final class BulkActions {
 	}
 
 	/**
-	 * One HTML document of every document's body, each from a new page with its own language and direction. The
-	 * head (styles and page margins) is the first document's: they all come from the same template.
+	 * One HTML document of every body, each on its own page in its language and direction.
 	 *
 	 * @param array<int, array<string, mixed>> $docs The snapshots.
 	 */
@@ -192,15 +158,60 @@ final class BulkActions {
 			}
 			$head    = 0 === $i ? $m[1] : $head;
 			$lang    = preg_match( '/<html[^>]*\slang="([^"]*)"/i', $m[1], $l ) ? $l[1] : '';
-			$style   = 0 === $i ? '' : ' style="page-break-before: always;"';
-			$dir     = empty( $data['rtl'] ) ? 'ltr' : 'rtl';
-			$parts[] = '<div lang="' . esc_attr( $lang ) . '" dir="' . $dir . '"' . $style . '>' . $m[2] . '</div>';
+			$parts[] = '<div lang="' . esc_attr( $lang ) . '" dir="' . ( empty( $data['rtl'] ) ? 'ltr' : 'rtl' ) . '"' . ( 0 === $i ? '' : ' style="page-break-before: always;"' ) . '>' . $m[2] . '</div>';
 		}
 		return $head . implode( "\n", $parts ) . '</body></html>';
 	}
 
 	/**
-	 * The selected orders, loaded in one batch and put back in the list's order.
+	 * Each order's document in list order; `skipped` names orders with no invoice. A failure gives an `answer`.
+	 *
+	 * @param bool  $invoices Invoices, else packing slips.
+	 * @param int[] $ids      Order IDs.
+	 * @return array{docs: array<int, array<string, mixed>>, skipped: string[]}|array{answer: array{status: int, headers: array<string, string>, body: string}}
+	 */
+	private static function collect( bool $invoices, array $ids ): array {
+		$docs    = array();
+		$skipped = array();
+		foreach ( self::orders( $ids ) as $order ) {
+			$record = $invoices ? Documents::get( $order ) : PackingSlips::create( $order );
+			if ( is_array( $record ) && Storage::intact( $record ) ) {
+				$docs[] = $record['data'];
+			} elseif ( $invoices && null === $record ) {
+				$skipped[] = '#' . $order->get_order_number();
+			} else {
+				$cause = is_wp_error( $record ) ? $record->get_error_message() : __( 'a record no longer matches its hash.', 'performant-pdf-invoices' );
+				return array( 'answer' => self::failed( $order, $cause ) );
+			}
+		}
+		return array(
+			'docs'    => $docs,
+			'skipped' => $skipped,
+		);
+	}
+
+	/**
+	 * The 200 answer that serves the PDF.
+	 *
+	 * @param string $name File name.
+	 * @param string $pdf  The bytes.
+	 * @return array{status: int, headers: array<string, string>, body: string}
+	 */
+	private static function pdf_answer( string $name, string $pdf ): array {
+		return array(
+			'status'  => 200,
+			'headers' => array(
+				'Content-Type'           => 'application/pdf',
+				'Content-Disposition'    => 'inline; filename="' . $name . '"',
+				'X-Content-Type-Options' => 'nosniff',
+				'Cache-Control'          => 'private, no-store',
+			),
+			'body'    => $pdf,
+		);
+	}
+
+	/**
+	 * The selected orders, loaded in one batch, in the list's order.
 	 *
 	 * @param int[] $ids Order IDs.
 	 * @return \WC_Order[]
@@ -225,7 +236,7 @@ final class BulkActions {
 	}
 
 	/**
-	 * The notice naming the orders skipped for having no invoice, or '' when none was.
+	 * The notice naming the orders skipped for having no invoice, or ''.
 	 *
 	 * @param string[] $skipped Order numbers, as `#123`.
 	 */
@@ -242,7 +253,7 @@ final class BulkActions {
 	}
 
 	/**
-	 * Log a failure as Storage logs, and go back to the list saying why.
+	 * Log a failure as Storage does, and go back to the list saying why.
 	 *
 	 * @param \WC_Order|null $order The order it failed on, if one.
 	 * @param string         $cause What went wrong.
@@ -250,7 +261,7 @@ final class BulkActions {
 	 */
 	private static function failed( ?\WC_Order $order, string $cause ): array {
 		$where = null === $order ? '' : ' (order ' . $order->get_id() . ')';
-		wc_get_logger()->error( 'Could not print the bulk PDF' . $where . ': ' . $cause, array( 'source' => Storage::DIR ) );
+		wc_get_logger()->error( "Could not print the bulk PDF$where: $cause", array( 'source' => Storage::DIR ) );
 		/* translators: %s: what went wrong. */
 		return self::back( sprintf( __( 'The PDF could not be made: %s', 'performant-pdf-invoices' ), $cause ) );
 	}
@@ -263,11 +274,15 @@ final class BulkActions {
 	 */
 	private static function back( string $message ): array {
 		self::save_notice( $message );
-		return self::answer( 303, $message );
+		return array(
+			'status'  => 303,
+			'headers' => array(),
+			'body'    => $message,
+		);
 	}
 
 	/**
-	 * Save (or, with '', clear) the notice for the current user's next orders list.
+	 * Save, or with '' clear, the current user's notice for the next orders list.
 	 *
 	 * @param string $message The notice.
 	 */
@@ -281,20 +296,5 @@ final class BulkActions {
 			return;
 		}
 		update_user_meta( $user, self::NOTICE, $message );
-	}
-
-	/**
-	 * A response without a PDF.
-	 *
-	 * @param int    $status  The status.
-	 * @param string $message The message.
-	 * @return array{status: int, headers: array<string, string>, body: string}
-	 */
-	private static function answer( int $status, string $message ): array {
-		return array(
-			'status'  => $status,
-			'headers' => array(),
-			'body'    => $message,
-		);
 	}
 }
