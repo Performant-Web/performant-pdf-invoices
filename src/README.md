@@ -23,6 +23,7 @@ is in [`Diagnostics/`](Diagnostics/README.md).
 | `Pdf` | The only code that loads Dompdf; HTML to PDF bytes | `render()`, `last_stats()` | `PdfTest`, `PdfMetadataTest`, `PrintQualityTest`; e2e `visual` |
 | `PdfFailed` | Thrown by `Pdf::render()`, the engine's error as `previous` | (exception) | `PdfTest` |
 | `Documents` | Issues an order's invoice record exactly once, and reads it | `issue()`, `get()` | `DocumentsTest`; e2e `order-invoice` |
+| `PackingSlips` | Gives an order its packing slip record (no number) on the configured statuses or on request, and prints it from the snapshot | `status_changed()` (`woocommerce_order_status_changed`), `create()`, `update()`, `get()`, `pdf()` | `PackingSlipsTest`, `PlaceOrderBudgetTest`; e2e `packing-slip` |
 | `Storage` | The issued invoice's PDF bytes, from the stored file or the snapshot; paper size (`perfpdf_paper_size`) | `invoice_pdf()`, `keep_invoice()`, `paper()`, `invoice_file()`, `base_dir()` | `StorageTest` |
 | `Retention` | Keeps an invoice's PDF when its order is permanently deleted | `register()`, `order_deleted()`, `post_deleted()` | `RetentionTest` |
 | `Refunds` | Marks an invoice as (partly) refunded in separate meta, never the record | `mark()` (`woocommerce_order_refunded`), `unmark()` (`woocommerce_refund_deleted`), `marks()`, `label()` | `RefundsTest` |

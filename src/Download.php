@@ -8,7 +8,8 @@
 namespace Performant\PdfInvoices;
 
 /**
- * Serves an order's invoice PDF through admin-post.php to shop staff or to the customer who placed the order.
+ * Serves an order's invoice PDF through admin-post.php to shop staff or to the customer who placed the order, and its
+ * packing slip to shop staff only.
  *
  * The URL carries a nonce for that user, that order and that type. It runs only on admin-post.php, which no
  * front-end page load or checkout request reaches (Must never 6); WooCommerce lets customers through to it.
@@ -20,7 +21,7 @@ final class Download {
 	/**
 	 * The document types the route serves.
 	 */
-	private const TYPES = array( 'invoice' );
+	private const TYPES = array( 'invoice', 'packing-slip' );
 
 	/**
 	 * Hook the route. Logged-out requests reach the nopriv hook, which sends them to the login screen.
@@ -34,7 +35,7 @@ final class Download {
 	 * The signed URL of an order's document, for the current user.
 	 *
 	 * @param \WC_Order $order The order.
-	 * @param string    $type  The document type: invoice.
+	 * @param string    $type  The document type: invoice or packing-slip.
 	 */
 	public static function url( \WC_Order $order, string $type ): string {
 		$url = add_query_arg(
@@ -94,26 +95,29 @@ final class Download {
 			! in_array( $type, self::TYPES, true )
 			|| ! wp_verify_nonce( $nonce, self::nonce_action( $order_id, $type ) )
 			|| ! $order instanceof \WC_Order
-			|| ! self::may_download( $order )
+			|| ! self::may_download( $order, $type )
 		) {
 			// An unknown order answers like someone else's, so the route does not tell which orders exist.
 			return self::answer( 403, __( 'You are not allowed to download this document.', 'performant-pdf-invoices' ) );
 		}
 
-		$record = Documents::get( $order );
-		if ( null === $record ) {
-			return self::answer( 404, __( 'This order has no invoice yet.', 'performant-pdf-invoices' ) );
+		$name = self::file_name( $order, $type );
+		if ( null === $name ) {
+			$message = 'invoice' === $type
+				? __( 'This order has no invoice yet.', 'performant-pdf-invoices' )
+				: __( 'This order has no packing slip yet.', 'performant-pdf-invoices' );
+			return self::answer( 404, $message );
 		}
 
-		$pdf = Storage::invoice_pdf( $order );
+		$pdf = 'invoice' === $type ? Storage::invoice_pdf( $order ) : PackingSlips::pdf( $order );
 		if ( is_wp_error( $pdf ) ) {
-			// Storage has logged the cause.
+			// Storage has logged the cause, or the record no longer matches its hash.
 			return self::answer( 500, __( 'The PDF could not be made. Please try again later.', 'performant-pdf-invoices' ) );
 		}
 
 		$headers = array(
 			'Content-Type'           => 'application/pdf',
-			'Content-Disposition'    => 'inline; filename="' . sanitize_file_name( 'invoice-' . $record['formatted'] . '.pdf' ) . '"',
+			'Content-Disposition'    => 'inline; filename="' . sanitize_file_name( $name ) . '"',
 			'X-Content-Type-Options' => 'nosniff',
 			'Cache-Control'          => 'private, no-store',
 		);
@@ -125,17 +129,36 @@ final class Download {
 	}
 
 	/**
-	 * Shop staff, or the logged-in customer who placed the order. Guest orders are staff only.
+	 * Shop staff, or for the invoice the logged-in customer who placed the order. Guest orders and packing slips
+	 * are staff only.
 	 *
 	 * @param \WC_Order $order The order.
+	 * @param string    $type  The document type.
 	 */
-	public static function may_download( \WC_Order $order ): bool {
+	public static function may_download( \WC_Order $order, string $type = 'invoice' ): bool {
 		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's capability for shop staff.
 		if ( current_user_can( 'edit_shop_orders' ) ) {
 			return true;
 		}
+		if ( 'invoice' !== $type ) {
+			return false;
+		}
 		$customer = $order->get_customer_id();
 		return $customer > 0 && get_current_user_id() === $customer;
+	}
+
+	/**
+	 * The PDF's file name, or null when the order has no such document yet.
+	 *
+	 * @param \WC_Order $order The order.
+	 * @param string    $type  The document type.
+	 */
+	private static function file_name( \WC_Order $order, string $type ): ?string {
+		if ( 'invoice' === $type ) {
+			$record = Documents::get( $order );
+			return null === $record ? null : 'invoice-' . $record['formatted'] . '.pdf';
+		}
+		return null === PackingSlips::get( $order ) ? null : 'packing-slip-' . $order->get_order_number() . '.pdf';
 	}
 
 	/**
