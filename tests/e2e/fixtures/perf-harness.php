@@ -20,6 +20,14 @@ if ( ! defined( 'SAVEQUERIES' ) ) {
 	define( 'SAVEQUERIES', true );
 }
 
+// WP-Cron spawns from whichever front-end request finds an event due and the lock free, and that request
+// then counts the lock's queries, and the events it runs (Action Scheduler's queue, WooCommerce's periodic
+// checks) change options and transients the next requests read: background work that lands in either state
+// at random (#88). Off for both states; the spec runs the due events itself before measuring each state.
+if ( ! defined( 'DISABLE_WP_CRON' ) ) {
+	define( 'DISABLE_WP_CRON', true );
+}
+
 add_action(
 	'shutdown',
 	static function (): void {
