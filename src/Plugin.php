@@ -84,6 +84,10 @@ final class Plugin {
 			// Settings → Privacy. Both by class name, so PrivacyExporter loads only when one of them runs (#44).
 			add_filter( 'woocommerce_privacy_export_order_personal_data', array( PrivacyExporter::class, 'add_to_order' ), 10, 2 );
 			add_action( 'admin_init', array( PrivacyExporter::class, 'suggest_policy' ) );
+			// Tools → Erase Personal Data, and "Remove personal data" on the orders list, the same way (#45). Priority 20:
+			// after WooCommerce lists its erasers, so ours can go just before its order eraser.
+			add_filter( 'wp_privacy_personal_data_erasers', array( PrivacyEraser::class, 'register' ), 20 );
+			add_action( 'woocommerce_privacy_remove_order_personal_data', array( PrivacyEraser::class, 'order_data_removed' ) );
 		} else {
 			( new Account() )->register();
 		}
