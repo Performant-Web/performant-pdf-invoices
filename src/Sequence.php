@@ -26,6 +26,12 @@ final class Sequence {
 	public const VERSION_OPTION = 'perfpdf_db_version';
 
 	/**
+	 * Option holding the highest number each sequence issued, kept by uninstall (not autoloaded, per site). A
+	 * reinstall raises the sequences to it, so a number of a deleted order is never issued again.
+	 */
+	public const HIGH_WATER_OPTION = 'perfpdf_high_water';
+
+	/**
 	 * The table name for the current site.
 	 */
 	public static function table(): string {
@@ -54,6 +60,20 @@ final class Sequence {
 		if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
 			update_option( self::VERSION_OPTION, self::DB_VERSION );
 			self::raise_from_records();
+			self::raise_from_high_water();
+		}
+	}
+
+	/**
+	 * Raise each sequence to the highest number uninstall kept for it. A deleted order's invoice leaves no record
+	 * behind, so only this option knows that its number was taken. raise_to() never lowers, so the larger value wins.
+	 *
+	 * @throws SequenceUnavailable When the table is missing.
+	 */
+	private static function raise_from_high_water(): void {
+		$kept = get_option( self::HIGH_WATER_OPTION, array() );
+		foreach ( is_array( $kept ) ? $kept : array() as $name => $number ) {
+			self::raise_to( (string) $name, (int) $number );
 		}
 	}
 

@@ -57,6 +57,7 @@ class UninstallTest extends WP_UnitTestCase {
 			}
 			$this->remove_folder();
 			delete_option( Settings::OPTION );
+			delete_option( Sequence::HIGH_WATER_OPTION );
 			Sequence::install();
 			$wpdb->query( 'DELETE FROM ' . Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -83,6 +84,9 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( Sequence::VERSION_OPTION ) );
 		$this->assertFalse( $this->table_exists( Sequence::table() ) );
 		$this->assertFalse( get_transient( 'perfpdf_test_failed_1' ) );
+		$this->assertSame( array( 'invoice' => 1 ), get_option( Sequence::HIGH_WATER_OPTION ) );
+		// WordPress 6.6+ writes 'off' where older versions wrote 'no'; either way it is not loaded on every request.
+		$this->assertContains( $this->autoload_of( Sequence::HIGH_WATER_OPTION ), array( 'no', 'off' ) );
 		$fresh = $this->fresh( $order );
 		$this->assertSame( 5, $fresh->get_meta( Documents::META, true, 'edit' )['number'] );
 		$this->assertSame( array( 'number' => 5 ), $fresh->get_meta( '_perfpdf_packing_slip', true, 'edit' ) );
@@ -155,6 +159,75 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertSame( 13, Sequence::next( 'invoice:2026' ) );
 		$this->assertSame( 41, Sequence::next( 'invoice:2025' ) );
 		$this->assertSame( 1, Sequence::next( 'invoice:2027' ) );
+	}
+
+	public function test_a_reinstall_does_not_reuse_the_number_of_a_deleted_order() {
+		for ( $i = 0; $i < 5; $i++ ) {
+			Sequence::next( 'invoice' );
+		}
+		foreach ( array( 1, 2, 3, 4 ) as $number ) {
+			$this->order_with_record( $number, '2026-03-01T10:00:00+00:00' );
+		}
+
+		$this->uninstall();
+		Sequence::install();
+
+		$this->assertSame( 6, Sequence::next( 'invoice' ) );
+	}
+
+	public function test_a_yearly_sequence_keeps_its_own_highest_number() {
+		for ( $i = 0; $i < 3; $i++ ) {
+			Sequence::next( 'invoice:2026' );
+		}
+		$this->order_with_record( 1, '2026-02-01T10:00:00+00:00' );
+		$this->order_with_record( 2, '2026-03-01T10:00:00+00:00' );
+
+		$this->uninstall();
+		Sequence::install();
+
+		$this->assertSame( 4, Sequence::next( 'invoice:2026' ) );
+	}
+
+	public function test_ticking_delete_everything_also_forgets_the_kept_number() {
+		update_option( Settings::OPTION, array( 'delete_files_on_uninstall' => true ) );
+		for ( $i = 0; $i < 3; $i++ ) {
+			Sequence::next( 'invoice' );
+		}
+
+		$this->uninstall();
+
+		$this->assertFalse( get_option( Sequence::HIGH_WATER_OPTION ) );
+		Sequence::install();
+		$this->assertSame( 1, Sequence::next( 'invoice' ) );
+	}
+
+	public function test_the_kept_number_is_per_site() {
+		global $wpdb;
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		Sequence::next( 'invoice' );
+		$this->site_id = (int) self::factory()->blog->create();
+		switch_to_blog( $this->site_id );
+		Sequence::install();
+		// A blog ID can be reused by a later test, and its table is ours, not WordPress's, so start from empty.
+		$wpdb->query( 'DELETE FROM ' . Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertSame( 0, Sequence::peek( 'invoice' ) );
+		for ( $i = 0; $i < 3; $i++ ) {
+			Sequence::next( 'invoice' );
+		}
+		restore_current_blog();
+
+		$this->uninstall();
+
+		$this->assertSame( array( 'invoice' => 1 ), get_option( Sequence::HIGH_WATER_OPTION ) );
+		$this->assertSame( array( 'invoice' => 3 ), get_blog_option( $this->site_id, Sequence::HIGH_WATER_OPTION ) );
+		Sequence::install();
+		$this->assertSame( 2, Sequence::next( 'invoice' ) );
+		switch_to_blog( $this->site_id );
+		Sequence::install();
+		$this->assertSame( 4, Sequence::next( 'invoice' ) );
+		restore_current_blog();
 	}
 
 	public function test_a_reinstall_issues_the_next_invoice_after_the_last_kept_one() {
@@ -250,6 +323,11 @@ class UninstallTest extends WP_UnitTestCase {
 		if ( file_exists( $file ) ) {
 			wp_delete_file( $file );
 		}
+	}
+
+	private function autoload_of( string $option ): string {
+		global $wpdb;
+		return (string) $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", $option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	private function table_exists( string $table ): bool {
