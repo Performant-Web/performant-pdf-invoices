@@ -46,7 +46,7 @@ class RtlTest extends WP_UnitTestCase {
 	 *
 	 * @param string $raw The pdftotext -raw output.
 	 */
-	private static function logical( string $raw ): string {
+	public static function logical( string $raw ): string {
 		$lines = array();
 		foreach ( explode( "\n", $raw ) as $line ) {
 			$out = array();

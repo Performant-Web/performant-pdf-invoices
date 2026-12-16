@@ -67,6 +67,7 @@ The leader (PDF Invoices & Packing Slips, 300k+, 5.0★) is excellent and well m
 - Page loads (the front end, cart, the checkout page, order-received): 0 bytes of our code, +0 queries. The place-order request prints the invoice: placing a typical 10-line order adds at most 300 ms (measured 74 ms median on the dev image, 2026-12-16; `tests/phpunit/PlaceOrderInvoiceBudgetTest.php`, #153).
 - Order status changes, in any request, the one that places the order included (Mike, 2026-12-15, on #24): the packing-slip record costs at most one read of `perfpdf_settings` and one order-meta write, and no PDF code. CI's budget step measures page loads only, so `tests/phpunit/PlaceOrderBudgetTest.php` counts this for an order placed through WooCommerce's checkout.
 - Generation: a typical 10-line invoice under 300 ms and under 32 MB peak on the most-common image; a 200-line order under 3 s.
+- Generation, CJK: a 10-line invoice with Chinese, Japanese or Korean text loads the bundled Droid Sans Fallback (3.4 MB font, 33k-line metrics file), so its budget is under 600 ms and under 48 MB peak (measured 393 ms and 42 MB on the dev image, 2026-12-16; Mike approved a stated CJK memory figure on #29; the time figure is provisional). Documents without CJK text never load that font and keep the 300 ms / 32 MB figures. `tests/phpunit/PrintBudgetTest.php` asserts both.
 - Orders list with bulk actions: +2 queries or fewer.
 
 ## 9. Compatibility and tests
