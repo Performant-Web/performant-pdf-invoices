@@ -54,6 +54,14 @@ The plugin produces a complete, sequential invoice that does not change once iss
 
 None. The plugin makes no outside connections: no telemetry, no remote fonts or images, and nothing about your shop or your customers leaves your site.
 
+== Installation ==
+
+1. Install the plugin from Plugins → Add New (or upload the plugin's zip file) and activate it. WooCommerce must be active too; otherwise the plugin shows a requirements notice.
+2. Open WooCommerce → PDF Invoices and fill in your shop's details, the order statuses that create invoices and packing slips, and the invoice number format.
+3. Invoices are then created on the statuses you chose, or from an order's "Create PDF invoice" action on the order screen.
+
+On multisite, network activation gives every site its own invoice numbering table, so each site numbers its invoices on its own.
+
 == Frequently Asked Questions ==
 
 = Does the invoice meet my country's legal requirements? =
@@ -135,6 +143,13 @@ Filters:
 * `perfpdf_defer_invoice( $defer, $order )`: return true (the default is the "Make checkout invoices in the background" setting, or this site's recent prints being over budget) to print the invoice of the order being placed in the background and send it in a separate email, instead of attaching it to the confirmation email.
 * `perfpdf_defer_after_ms( $limit )`: the median print time in milliseconds (300) of the site's last five invoices over which the invoice of an order being placed is made in the background.
 * `perfpdf_background_line_threshold( $lines )`: the most lines (200) an invoice may have and still be made while an email is sent; larger ones are made in the background and sent in their own email.
+
+== Screenshots ==
+
+1. A printed invoice: your logo and colour, prices with the currency symbol, and Greek and Cyrillic product names.
+2. The order screen's PDF documents box: the invoice's number and date, and the packing slip.
+3. Settings: your shop's name, address, tax ID, logo, accent colour and footer text.
+4. Status: every issued invoice, from the copy saved when it was issued.
 
 == Changelog ==
 
