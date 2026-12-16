@@ -72,8 +72,9 @@ final class Background {
 		if ( '' !== $order->get_meta( self::READY_META ) ) {
 			return;
 		}
-		$email = WC()->mailer()->get_emails()[ Emails\InvoiceReady::ID ] ?? null;
-		if ( ! $email instanceof Emails\InvoiceReady || ! $email->is_enabled() ) {
+		// Outside the admin WooCommerce's list doesn't have it (see Plugin::boot()); the mailer loads WC_Email.
+		$email = WC()->mailer()->get_emails()[ Emails\InvoiceReady::ID ] ?? new Emails\InvoiceReady();
+		if ( ! $email->is_enabled() ) {
 			return;
 		}
 		$order->update_meta_data( self::READY_META, time() );
@@ -82,7 +83,8 @@ final class Background {
 	}
 
 	/**
-	 * Add our email to WooCommerce's (woocommerce_email_classes), so it is listed under Settings → Emails.
+	 * Add our email to WooCommerce's (woocommerce_email_classes, hooked in the admin), so it is listed under
+	 * Settings → Emails.
 	 *
 	 * @param mixed $emails WooCommerce's email objects, by key.
 	 * @return mixed

@@ -59,9 +59,7 @@ final class Plugin {
 		add_action( 'perfpdf_print_invoice', array( Automation::class, 'print_invoice' ) );
 		add_action( 'perfpdf_retry_invoice', array( Automation::class, 'retry' ), 10, 2 );
 		// Huge orders (#36): Action Scheduler runs the job from cron or an async request; PDF code loads only then.
-		// WooCommerce applies the email filter only when its mailer starts, so Background loads only then too.
 		add_action( 'perfpdf_print_in_background', array( Background::class, 'run' ) );
-		add_filter( 'woocommerce_email_classes', array( Background::class, 'email_classes' ) );
 
 		// Status changes happen in admin, cron, REST and payment requests alike. The class name is a string here,
 		// so PackingSlips loads only when an order's status changes, and it loads no PDF code then.
@@ -73,6 +71,9 @@ final class Plugin {
 			( new Admin\OrderBox() )->register();
 			( new Admin\BulkActions() )->register();
 			( new Admin\TestPdf() )->register();
+			// Listed under WooCommerce → Settings → Emails. Admin only: building the email reads its settings, a query
+			// a front-end load must not make (§8); Background::send_ready() builds it when it sends.
+			add_filter( 'woocommerce_email_classes', array( Background::class, 'email_classes' ) );
 			// Core applies debug_information only on Site Health → Info and its copy.
 			Admin\SiteHealthInfo::register();
 			// admin-post.php is an admin request, so the route is never hooked on a front-end page load.

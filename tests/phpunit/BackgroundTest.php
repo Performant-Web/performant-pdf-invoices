@@ -186,13 +186,15 @@ class BackgroundTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_email_is_listed_in_woocommerce_and_disabled_is_not_sent() {
-		$emails = WC()->mailer()->get_emails();
+		// What WooCommerce's Settings → Emails lists, with the filter Plugin::boot() adds in the admin.
+		$emails = Background::email_classes( WC()->mailer()->get_emails() );
 		$this->assertArrayHasKey( 'perfpdf_invoice_ready', $emails );
 		$this->assertInstanceOf( InvoiceReady::class, $emails['perfpdf_invoice_ready'] );
+		$this->assertArrayHasKey( 'WC_Email_Customer_Invoice', $emails, "WooCommerce's own stay listed." );
 		$this->assertTrue( $emails['perfpdf_invoice_ready']->is_enabled(), 'Enabled by default.' );
+		$this->assertSame( 'Your invoice for order #{order_number}', $emails['perfpdf_invoice_ready']->get_default_subject() );
 
 		update_option( 'woocommerce_perfpdf_invoice_ready_settings', array( 'enabled' => 'no' ) );
-		$emails['perfpdf_invoice_ready']->__construct();
 		$order = $this->order( 21 );
 		$order->update_status( 'completed' );
 		$this->mails = array();
@@ -200,8 +202,7 @@ class BackgroundTest extends WP_UnitTestCase {
 		do_action( 'perfpdf_print_in_background', $order->get_id() );
 
 		$this->assertSame( array(), $this->mails );
-		delete_option( 'woocommerce_perfpdf_invoice_ready_settings' );
-		$emails['perfpdf_invoice_ready']->__construct();
+		$this->assertSame( '', $this->fresh( $order )->get_meta( Background::READY_META ), 'Not marked sent.' );
 	}
 
 	public function test_a_failing_print_follows_the_failure_path_and_sends_nothing() {

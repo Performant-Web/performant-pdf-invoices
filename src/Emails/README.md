@@ -1,8 +1,9 @@
 # src/Emails/: our WooCommerce emails
 
 The emails the plugin adds to WooCommerce → Settings → Emails, under `Performant\PdfInvoices\Emails` (design:
-[SPEC §7](../../SPEC.md#7-design)). `Background::email_classes()` adds them on `woocommerce_email_classes`, which
-WooCommerce applies only when its mailer starts, so these files load only when an email is sent or listed. Their
+[SPEC §7](../../SPEC.md#7-design)). `Background::email_classes()` adds them on `woocommerce_email_classes`, hooked in the
+admin only: building one reads its settings, a query no front-end load may make (§8). `Background::send_ready()`
+builds the email itself when it sends. Their
 templates are in `templates/emails/` and can be overridden in a theme's `woocommerce/emails/` folder.
 
 | Class | What it does | Hooks or public methods | Tests |
