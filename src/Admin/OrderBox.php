@@ -9,10 +9,11 @@ namespace Performant\PdfInvoices\Admin;
 
 use Performant\PdfInvoices\Documents;
 use Performant\PdfInvoices\Download;
+use Performant\PdfInvoices\PackingSlips;
 use Performant\PdfInvoices\Refunds;
 
 /**
- * Shows the order's invoice and a link to download it, on the HPOS and the legacy order screens. Hooked from
+ * Shows the order's invoice and packing slip, each with a link to download it, on the HPOS and the legacy order screens. Hooked from
  * Plugin::boot() in admin requests only. It reads the order's meta, which the screen has loaded, and no PDF code.
  */
 final class OrderBox {
@@ -49,13 +50,23 @@ final class OrderBox {
 		if ( ! $order instanceof \WC_Order ) {
 			return;
 		}
+		$this->invoice( $order );
+		$this->packing_slip( $order );
+	}
+
+	/**
+	 * The invoice's line and its download link.
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private function invoice( \WC_Order $order ): void {
 		$record = Documents::get( $order );
 		if ( null === $record ) {
 			echo '<p>' . esc_html__( 'No invoice yet.', 'performant-pdf-invoices' ) . '</p>';
 			return;
 		}
 
-		$date = wp_date( (string) get_option( 'date_format' ), (int) strtotime( (string) $record['date'] ) );
+		$date = self::date( $record );
 		/* translators: 1: the invoice number, as printed; 2: the issue date. */
 		$label = esc_html( sprintf( __( 'Invoice %1$s, %2$s', 'performant-pdf-invoices' ), (string) $record['formatted'], (string) $date ) );
 
@@ -75,5 +86,34 @@ final class OrderBox {
 			esc_url( Download::url( $order, 'invoice' ) ),
 			esc_html__( 'Download invoice (PDF)', 'performant-pdf-invoices' )
 		);
+	}
+
+	/**
+	 * The packing slip's line and its download link.
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private function packing_slip( \WC_Order $order ): void {
+		$slip = PackingSlips::get( $order );
+		if ( null === $slip ) {
+			echo '<p>' . esc_html__( 'No packing slip yet.', 'performant-pdf-invoices' ) . '</p>';
+			return;
+		}
+		/* translators: %s: the date the packing slip was created. */
+		echo '<p>' . esc_html( sprintf( __( 'Packing slip, %s', 'performant-pdf-invoices' ), self::date( $slip ) ) ) . '</p>';
+		printf(
+			'<p><a href="%1$s" target="_blank" rel="noopener">%2$s</a></p>',
+			esc_url( Download::url( $order, 'packing-slip' ) ),
+			esc_html__( 'Download packing slip (PDF)', 'performant-pdf-invoices' )
+		);
+	}
+
+	/**
+	 * A record's date in the site's date format.
+	 *
+	 * @param array<string, mixed> $record The invoice or packing slip record.
+	 */
+	private static function date( array $record ): string {
+		return (string) wp_date( (string) get_option( 'date_format' ), (int) strtotime( (string) $record['date'] ) );
 	}
 }

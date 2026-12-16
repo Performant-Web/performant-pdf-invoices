@@ -50,6 +50,10 @@ final class Plugin {
 			Retention::register();
 		}
 
+		// Status changes happen in admin, cron, REST and payment requests alike. The class name is a string here,
+		// so PackingSlips loads only when an order's status changes, and it loads no PDF code then.
+		add_action( 'woocommerce_order_status_changed', array( PackingSlips::class, 'status_changed' ), 10, 4 );
+
 		if ( is_admin() ) {
 			( new Admin\SettingsScreen() )->register();
 			( new Admin\OrderActions() )->register();
