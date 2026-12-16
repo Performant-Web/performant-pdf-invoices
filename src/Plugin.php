@@ -80,6 +80,10 @@ final class Plugin {
 			Admin\SiteHealthInfo::register();
 			// admin-post.php is an admin request, so the route is never hooked on a front-end page load.
 			( new Download() )->register();
+			// Tools → Export Personal Data runs through admin-ajax.php, which is an admin request; the policy text is for
+			// Settings → Privacy. Both by class name, so PrivacyExporter loads only when one of them runs (#44).
+			add_filter( 'woocommerce_privacy_export_order_personal_data', array( PrivacyExporter::class, 'add_to_order' ), 10, 2 );
+			add_action( 'admin_init', array( PrivacyExporter::class, 'suggest_policy' ) );
 		} else {
 			( new Account() )->register();
 		}

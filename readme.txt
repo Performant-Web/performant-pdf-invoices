@@ -139,6 +139,7 @@ Filters:
 
 = 0.1.0 =
 * In development.
+* Personal data: invoice and packing-slip records appear in WooCommerce's personal-data export (Tools → Export Personal Data) as they were issued, and the privacy policy suggestion says what is kept and why.
 * Default invoice and packing slip templates as HTML, overridable from the theme in `woocommerce/pdf/`.
 * Gap-free invoice numbering: an atomic sequence that holds under parallel orders, and the number format (prefix, suffix, padding, yearly reset).
 * Document data: the snapshot of an order that invoices and packing slips are built from, with prices formatted in the order's currency at issue time. Developers can adjust it with the `perfpdf_document_data` filter.
