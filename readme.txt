@@ -157,6 +157,7 @@ Filters:
 * Site Health: Tools → Site Health → Info has a Performant PDF Invoices section with the same settings, numbering, PDF engine, template and problem lines, so WordPress's "Copy site info to clipboard" includes them.
 * Refunds: when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded" on the Status tab and in the order's "PDF documents" box, with an order note. Deleting a refund updates or removes the mark, with a note. The issued invoice, its number and its PDF stay exactly as issued.
 * Multisite: network-activating the plugin gives every site its invoice numbering table (on very large networks, a site gets it with its first invoice), and so does each site created afterwards. Each site numbers its invoices on its own.
+* Packing slips: an order gets its packing slip when it reaches the statuses you choose (Processing by default), or from the order action "Create packing slip". It keeps the order's details as they were then; "Update packing slip" takes them again after you edit the order. Shop staff print it from the "PDF documents" box on the order screen; customers don't see it, and it is not attached to emails.
 * PDF engine: a document's HTML printed as an A4 or US Letter PDF with the bundled Dompdf, with embedded fonts and no remote loading.
 * Front-end pages no longer load the plugin's settings code when another plugin saves a new option.
 * Developer FAQ: how to override the invoice and packing slip templates from a theme, the version-1 keys of each, and the four filters.
