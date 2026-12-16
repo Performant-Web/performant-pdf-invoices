@@ -10,6 +10,7 @@ namespace Performant\PdfInvoices\Tests;
 use Performant\PdfInvoices\Checks;
 use Performant\PdfInvoices\Diagnostics;
 use Performant\PdfInvoices\Documents;
+use Performant\PdfInvoices\PrintTimes;
 use Performant\PdfInvoices\Sequence;
 use Performant\PdfInvoices\Settings;
 use WP_UnitTestCase;
@@ -67,6 +68,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 			$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
 		delete_option( Settings::OPTION );
+		delete_option( PrintTimes::OPTION );
 		$this->order_ids = array();
 		parent::tear_down();
 	}
@@ -115,6 +117,21 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Orders with a failed PDF: 0', $text );
 		$this->assertStringContainsString( 'Next number, invoice: 42', $text );
 		$this->assertStringEndsWith( "-- Problems --\nNone\n\n=== End of diagnostics ===\n", $text );
+	}
+
+	public function test_background_pdfs_and_the_recent_print_median() {
+		delete_option( PrintTimes::OPTION );
+		$text = Diagnostics::text();
+		$this->assertStringContainsString( 'Background PDFs: off', $text );
+		$this->assertStringContainsString( 'Recent print median: no prints yet', $text );
+
+		update_option( Settings::OPTION, array( 'background_invoices' => true ) );
+		foreach ( array( 120, 480, 210 ) as $ms ) {
+			PrintTimes::record( $ms );
+		}
+		$text = Diagnostics::text();
+		$this->assertStringContainsString( 'Background PDFs: on', $text );
+		$this->assertStringContainsString( 'Recent print median: 210 ms', $text );
 	}
 
 	public function test_problems_are_exactly_the_causes_of_the_checks_that_did_not_pass() {

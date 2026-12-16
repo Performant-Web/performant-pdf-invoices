@@ -88,6 +88,8 @@ class SiteHealthInfoTest extends WP_UnitTestCase {
 		$this->assertSame( 'files', $section['fields']['settings_storage']['value'] );
 		$this->assertSame( 'Storage', $section['fields']['settings_storage']['label'] );
 		$this->assertSame( 'present', $section['fields']['documents_sequence_table']['value'] );
+		$this->assertSame( 'off', $section['fields']['settings_background_pdfs']['value'] );
+		$this->assertArrayHasKey( 'documents_recent_print_median', $section['fields'] );
 		$this->assertArrayHasKey( 'pdf_engine_dompdf', $section['fields'] );
 		$this->assertArrayHasKey( 'template_overrides_invoice', $section['fields'] );
 	}

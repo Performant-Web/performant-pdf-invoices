@@ -163,7 +163,7 @@ final class Automation {
 			return;
 		}
 		try {
-			$pdf = Storage::invoice_pdf( $order );
+			$pdf = self::invoice_pdf( $order );
 			if ( is_wp_error( $pdf ) ) {
 				throw new \RuntimeException( $pdf->get_error_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- not output.
 			}
@@ -190,7 +190,7 @@ final class Automation {
 			return;
 		}
 		try {
-			$pdf   = Storage::invoice_pdf( $order );
+			$pdf   = self::invoice_pdf( $order );
 			$cause = is_wp_error( $pdf ) ? $pdf->get_error_message() : null;
 		} catch ( \Throwable $e ) {
 			$cause = $e->getMessage();
@@ -228,10 +228,12 @@ final class Automation {
 		/**
 		 * Whether to print this order's invoice in the background and send it in a follow-up email.
 		 *
-		 * @param bool      $defer The "Make checkout invoices in the background" setting (off by default).
+		 * @param bool      $defer The "Make checkout invoices in the background" setting (off by default), or this
+		 *                         site's recent prints being over budget (PrintTimes::slow()).
 		 * @param \WC_Order $order The order being placed.
 		 */
-		if ( ! apply_filters( 'perfpdf_defer_invoice', (bool) Settings::get()['background_invoices'], $order ) ) {
+		$defer = (bool) Settings::get()['background_invoices'] || PrintTimes::slow();
+		if ( ! apply_filters( 'perfpdf_defer_invoice', $defer, $order ) ) {
 			return false;
 		}
 		self::$deferred[ $order->get_id() ] = true;
@@ -274,6 +276,24 @@ final class Automation {
 	}
 
 	/**
+	 * The invoice's PDF; when it had to be printed (not read from a kept file), the print's time goes to PrintTimes.
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return string|\WP_Error
+	 */
+	private static function invoice_pdf( \WC_Order $order ) {
+		Storage::take_print_ms();
+		try {
+			return Storage::invoice_pdf( $order );
+		} finally {
+			$ms = Storage::take_print_ms();
+			if ( null !== $ms ) {
+				PrintTimes::record( $ms );
+			}
+		}
+	}
+
+	/**
 	 * Delete this request's temporary attachment files.
 	 */
 	public static function clean_up(): void {
@@ -310,7 +330,7 @@ final class Automation {
 			return null;
 		}
 
-		$pdf = Storage::invoice_pdf( $order );
+		$pdf = self::invoice_pdf( $order );
 		if ( is_wp_error( $pdf ) ) {
 			throw new \RuntimeException( $pdf->get_error_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- not output.
 		}
