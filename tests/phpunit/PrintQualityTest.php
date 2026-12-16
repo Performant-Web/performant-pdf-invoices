@@ -7,6 +7,7 @@
 
 namespace Performant\PdfInvoices\Tests;
 
+use Performant\PdfInvoices\Fonts;
 use Performant\PdfInvoices\Pdf;
 use Performant\PdfInvoices\Template;
 use WP_UnitTestCase;
@@ -115,6 +116,68 @@ class PrintQualityTest extends WP_UnitTestCase {
 		$this->assertCount( 1, $drawn, 'The logo must be the only image: ' . wp_json_encode( $images ) );
 		$this->assertSame( 'image', $drawn[0]['type'] );
 		$this->assertSame( 1, $drawn[0]['page'], 'The logo is in the header, on the first page.' );
+	}
+
+	/**
+	 * The invoices with a logo, in Arabic and in Chinese (#128): what pdftotext reads, in order.
+	 *
+	 * @return array<string, array{string, string[]}>
+	 */
+	public static function reading_cases(): array {
+		return array(
+			'logo'    => array( 'invoice-logo', array( 'Fixture Coffee Roasters', 'Invoice', 'INV-0011', 'Zoë Müller', 'Zoë Müller, Αθήνα, Москва', 'Product 010', '65,00 €', 'Thank you for your order.' ) ),
+			'Arabic'  => array( 'invoice-rtl', array( 'محمصة القهوة', 'INV-0012', 'فاطمة الزهراء', 'قهوة عربية 001', 'قهوة عربية 010', '65,00 €' ) ),
+			'Chinese' => array( 'invoice-cjk', array( '北京咖啡烘焙', 'INV-0013', '王小明', '咖啡豆 001', '咖啡豆 010', '65,00 €' ) ),
+		);
+	}
+
+	/**
+	 * The text reads back in order (decision 3a) and every font is embedded (3b).
+	 *
+	 * @dataProvider reading_cases
+	 *
+	 * @param string   $fixture Fixture name.
+	 * @param string[] $parts   Expected strings, in order.
+	 */
+	public function test_the_text_reads_in_order_with_embedded_fonts( string $fixture, array $parts ) {
+		if ( 'invoice-logo' !== $fixture && ! self::fonts_and_layout_for_every_script() ) {
+			$this->markTestIncomplete( 'Needs #29 (RTL layout and the CJK font); #128 measures these once it lands.' );
+		}
+		$doc = self::fixture( $fixture );
+		if ( is_string( $doc['shop']['logo'] ) ) {
+			$doc['shop']['logo'] = self::factory()->attachment->create_upload_object( dirname( __DIR__ ) . '/fixtures/documents/' . $doc['shop']['logo'] );
+		}
+		try {
+			$pdf = Pdf::render( Template::html( $doc ) );
+		} finally {
+			if ( $doc['shop']['logo'] > 0 ) {
+				wp_delete_attachment( $doc['shop']['logo'], true );
+			}
+		}
+
+		$text = PdfText::extract( $pdf );
+		if ( null === $text ) {
+			$this->markTestSkipped( 'pdftotext is not in this dev image.' );
+		}
+		$offset = 0;
+		foreach ( $parts as $part ) {
+			$at = strpos( $text, $part, $offset );
+			$this->assertNotFalse( $at, "\"$part\" is missing or out of order in the text:\n$text" );
+			$offset = $at + strlen( $part );
+		}
+		$fonts = $this->needs( PdfText::fonts( $pdf ), 'pdffonts' );
+		$this->assertNotEmpty( $fonts );
+		foreach ( $fonts as $font ) {
+			$this->assertTrue( $font['embedded'], $font['name'] . ' is not embedded.' );
+		}
+	}
+
+	/**
+	 * Whether the fonts print Arabic and Chinese, which #29 brings.
+	 */
+	private static function fonts_and_layout_for_every_script(): bool {
+		$coverage = Fonts::coverage( array_intersect_key( Fonts::SAMPLES, array_flip( array( 'arabic', 'chinese' ) ) ) );
+		return 0 === $coverage['arabic']['missing'] + $coverage['chinese']['missing'];
 	}
 
 	/**

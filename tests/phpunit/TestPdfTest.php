@@ -61,6 +61,27 @@ class TestPdfTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_the_tab_shows_the_last_test_prints_numbers_to_its_user_only() {
+		$this->as_role( 'shop_manager' );
+		$this->assertStringNotContainsString( 'Last test PDF:', $this->status_tab(), 'Nothing before a test print.' );
+
+		$this->assertSame( 200, TestPdf::response( wp_create_nonce( TestPdf::ACTION ) )['status'] );
+
+		$this->assertMatchesRegularExpression( '#<p class="description" id="perfpdf-test-pdf-stats">Last test PDF: [\d,]+ ms, [\d.,]+ MB peak\.</p>#', $this->status_tab() );
+
+		$this->as_role( 'shop_manager' );
+		$this->assertStringNotContainsString( 'Last test PDF:', $this->status_tab(), 'Another user does not see them.' );
+	}
+
+	public function test_a_failed_print_shows_no_numbers() {
+		$this->as_role( 'shop_manager' );
+		add_filter( 'perfpdf_template_path', static fn() => __DIR__ . '/fixtures/broken-template.php', 20 );
+
+		$this->assertSame( 303, TestPdf::response( wp_create_nonce( TestPdf::ACTION ) )['status'] );
+
+		$this->assertStringNotContainsString( 'Last test PDF:', $this->status_tab() );
+	}
+
 	public function test_a_bad_nonce_is_403() {
 		$this->as_role( 'shop_manager' );
 
@@ -102,6 +123,15 @@ class TestPdfTest extends WP_UnitTestCase {
 		ob_start();
 		( new StatusScreen() )->render( 1 );
 		$this->assertStringNotContainsString( 'notice-error', (string) ob_get_clean() );
+	}
+
+	/**
+	 * The Status tab's HTML for the current user.
+	 */
+	private function status_tab(): string {
+		ob_start();
+		( new StatusScreen() )->render( 1 );
+		return (string) ob_get_clean();
 	}
 
 	/**
