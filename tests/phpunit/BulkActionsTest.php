@@ -196,6 +196,21 @@ class BulkActionsTest extends WP_UnitTestCase {
 		$this->assertSame( 'http://example.org/list', ( new BulkActions() )->handle( 'http://example.org/list', 'trash', array( 1 ) ) );
 	}
 
+	public function test_registering_the_actions_and_the_notice_loads_no_pdf_code() {
+		update_user_meta( self::$users['shop_manager'], BulkActions::NOTICE, 'Saved for the list.' );
+		set_current_screen( 'edit-shop_order' );
+
+		$files = get_included_files();
+		( new BulkActions() )->register();
+		apply_filters( 'bulk_actions-edit-shop_order', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- core's hook.
+		ob_start();
+		do_action( 'admin_notices' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's hook.
+		$this->assertStringContainsString( 'Saved for the list.', ob_get_clean() );
+
+		$loaded = array_filter( array_diff( get_included_files(), $files ), static fn( $file ) => str_contains( $file, '/vendor-prefixed/' ) );
+		$this->assertSame( array(), array_values( $loaded ) );
+	}
+
 	/**
 	 * The sequence table's rows.
 	 *
