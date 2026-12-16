@@ -4,11 +4,11 @@ Everything a store manager sees in wp-admin, under `Performant\PdfInvoices\Admin
 [SPEC §7](../../SPEC.md#7-design)). `Plugin::boot()` registers these only when `is_admin()`, so none of them loads
 on a front-end page. WooCommerce → PDF Invoices (`SettingsScreen`, `manage_woocommerce`) has three tabs: Settings
 (`SettingsFields` through the Settings API, saved by `Settings::sanitize()`), Status (`StatusChecks`, then
-`TestPdf`'s button, the Fonts table, then `StatusScreen`'s list of issued invoices) and Support (`SupportScreen`
+`StatusFailures` with `RetryAction`'s Retry buttons, `TestPdf`'s button, the Fonts table, then `StatusScreen`'s list of issued invoices) and Support (`SupportScreen`
 prints `Diagnostics::text()`). On the order screen, `OrderActions` issues an invoice through `Documents::issue()`
 and `OrderBox` shows it with its `Download` link. On the orders list, `BulkActions` prints the selected orders'
 invoices or packing slips as one PDF. `SiteHealthInfo` adds the diagnostics to Site Health → Info.
-None of them loads PDF code except `TestPdf` and `BulkActions` (on their own requests) and the Fonts table.
+None of them loads PDF code except `TestPdf`, `RetryAction` and `BulkActions` (on their own requests) and the Fonts table.
 
 | Class | What it does | Hooks or public methods | Tests |
 | --- | --- | --- | --- |
@@ -16,6 +16,8 @@ None of them loads PDF code except `TestPdf` and `BulkActions` (on their own req
 | `SettingsFields` | The Settings tab's fields and their markup | `all()`, `render()` | `SettingsScreenTest`; e2e `settings` |
 | `StatusScreen` | The Status tab: every issued invoice, 20 a page, from its snapshot | `render()`, `intact()` | `StatusScreenTest`; e2e `status`, `large` |
 | `StatusChecks` | The Checks section at the top of the Status tab, from `Checks::run()` | `render()` | `ChecksTest`; e2e `status` |
+| `StatusFailures` | The Status tab's Failures section: orders with `_perfpdf_failure`, newest first, 20 a page, with cause, time, attempts and a Retry button | `render()`, `row()`, `failed()` | `StatusScreenTest`; e2e `status-failures` |
+| `RetryAction` | Retry for a failed invoice PDF (`admin_post_perfpdf_retry`, hooked by class name): prints it again, clears the failure, emails no one | `button()`, `notice()`, `handle()`, `response()`, `nonce_action()` | `RetryActionTest`; e2e `status-failures` |
 | `TestPdf` | "Print a test PDF": prints `Sample::document()` (`admin_post_perfpdf_test_pdf`) | `register()`, `render()`, `notice()`, `handle()`, `response()` | `TestPdfTest`; e2e `status-test-pdf` |
 | `SupportScreen` | The Support tab: the diagnostics textarea and its Copy button | `render()`, `enqueue()` | `SupportScreenTest`; e2e `support` |
 | `SiteHealthInfo` | Our section in Site Health → Info (`debug_information`) | `register()`, `add()` | `SiteHealthInfoTest` |

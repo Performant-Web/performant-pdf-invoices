@@ -10,6 +10,7 @@ namespace Performant\PdfInvoices\Tests;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\PdfInvoices\Admin\SettingsScreen;
 use Performant\PdfInvoices\Admin\StatusScreen;
+use Performant\PdfInvoices\Automation;
 use Performant\PdfInvoices\Documents;
 use Performant\PdfInvoices\PackingSlips;
 use Performant\PdfInvoices\Sequence;
@@ -56,7 +57,7 @@ class StatusScreenTest extends WP_UnitTestCase {
 
 	public function tear_down() {
 		global $wpdb;
-		unset( $_GET['tab'], $_GET['paged'], $_GET['paged_slips'], $GLOBALS['title'] );
+		unset( $_GET['tab'], $_GET['paged'], $_GET['paged_slips'], $_GET['paged_failures'], $GLOBALS['title'] );
 		if ( class_exists( 'WooCommerce' ) ) {
 			$this->delete_orders();
 			delete_option( Settings::OPTION );
@@ -261,6 +262,80 @@ class StatusScreenTest extends WP_UnitTestCase {
 
 		// SPEC Must never 6: only the Fonts table on this tab loads the libraries, not the lists.
 		$out = $this->worker( 'slips' );
+		$this->assertStringContainsString( "ROWS 1\n", $out );
+		$this->assertStringContainsString( "VENDOR no\n", $out );
+	}
+
+	public function test_failures_list_newest_first_with_cause_and_attempts() {
+		$older  = $this->with_failure( 'Older Failure', 'The template threw an error.', 2, '-2 hours' );
+		$newer  = $this->with_failure( 'Newer Failure', 'Dompdf ran out of memory.', 0, '-5 minutes' );
+		$number = (string) Documents::get( $newer )['formatted'];
+
+		$html = $this->render();
+		$rows = $this->rows( $this->table( $html, 'perfpdf-failures' ) );
+
+		$this->assertCount( 2, $rows );
+		$this->assertStringContainsString( esc_url( $newer->get_edit_order_url() ), $rows[0] );
+		$this->assertStringContainsString( '<td>' . $number . '</td>', $rows[0] );
+		$this->assertStringContainsString( '<td>Dompdf ran out of memory.</td>', $rows[0] );
+		$this->assertStringContainsString( '<td>0</td>', $rows[0] );
+		$this->assertStringContainsString( esc_url( $older->get_edit_order_url() ), $rows[1] );
+		$this->assertStringContainsString( '<td>The template threw an error.</td>', $rows[1] );
+		$this->assertStringContainsString( '<td>2</td>', $rows[1] );
+		$this->assertStringContainsString( 'action=perfpdf_retry&#038;order=' . $newer->get_id(), $rows[0] );
+		$this->assertStringContainsString( 'value="' . wp_create_nonce( 'perfpdf_retry_' . $newer->get_id() ) . '"', $rows[0] );
+		$this->assertStringContainsString( 'Retry<span class="screen-reader-text"> order #' . $newer->get_order_number() . '</span>', $rows[0] );
+		// The time, in the site's timezone.
+		$time = strtotime( '-5 minutes' );
+		$this->assertStringContainsString( (string) wp_date( 'Y-m-d H:i', $time ), $rows[0] );
+		// The section sits between the Checks and the issued invoices.
+		$this->assertLessThan( strpos( $html, '<h2>Issued invoices</h2>' ), strpos( $html, '<h2>Failures</h2>' ) );
+	}
+
+	public function test_a_failure_without_an_invoice_shows_none() {
+		$order = $this->order( 'No Invoice', '-1 day' );
+		$order->update_meta_data(
+			Automation::FAILURE_META,
+			array(
+				'cause'    => 'This order has no invoice yet.',
+				'time'     => time(),
+				'attempts' => 1,
+			)
+		);
+		$order->save();
+
+		$rows = $this->rows( $this->table( $this->render(), 'perfpdf-failures' ) );
+		$this->assertCount( 1, $rows );
+		$this->assertStringContainsString( '<td>None</td>', $rows[0] );
+	}
+
+	public function test_with_no_failures_the_empty_state_shows() {
+		$this->issued( 'All Good', '-1 day' );
+		$html = $this->render();
+		$this->assertStringContainsString( '<h2>Failures</h2><p>No failed PDFs.</p>', $html );
+		$this->assertStringNotContainsString( 'perfpdf-failures', $html );
+	}
+
+	public function test_failures_work_with_hpos_off() {
+		update_option( 'woocommerce_custom_orders_table_enabled', 'no' );
+		try {
+			$this->assertFalse( OrderUtil::custom_orders_table_usage_is_enabled() );
+			$this->with_failure( 'Posts Failure', 'Posts cause.', 1, '-1 hour' );
+			$rows = $this->rows( $this->table( $this->render(), 'perfpdf-failures' ) );
+			$this->assertCount( 1, $rows );
+			$this->assertStringContainsString( 'Posts cause.', $rows[0] );
+		} finally {
+			$this->delete_orders();
+			update_option( 'woocommerce_custom_orders_table_enabled', 'yes' );
+		}
+	}
+
+	public function test_the_failures_list_loads_no_pdf_code() {
+		global $wpdb;
+		$this->with_failure( 'Erika Mustermann', 'Cause.', 1, '-1 hour' );
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the worker has its own connection.
+
+		$out = $this->worker( 'failures' );
 		$this->assertStringContainsString( "ROWS 1\n", $out );
 		$this->assertStringContainsString( "VENDOR no\n", $out );
 	}
@@ -484,6 +559,30 @@ class StatusScreenTest extends WP_UnitTestCase {
 	private function issued( string $name, string $created ): \WC_Order {
 		$order = $this->order( $name, $created );
 		$this->assertIsArray( Documents::issue( $order ) );
+		return $order;
+	}
+
+	/**
+	 * An issued order with a saved failure, as Automation leaves it; the order was last saved when it failed.
+	 *
+	 * @param string $name     Billing name.
+	 * @param string $cause    The cause.
+	 * @param int    $attempts Retries made so far.
+	 * @param string $when     When it failed, relative to now.
+	 */
+	private function with_failure( string $name, string $cause, int $attempts, string $when ): \WC_Order {
+		$order = $this->issued( $name, '-1 day' );
+		$time  = (int) strtotime( $when );
+		$order->update_meta_data(
+			Automation::FAILURE_META,
+			array(
+				'cause'    => $cause,
+				'time'     => $time,
+				'attempts' => $attempts,
+			)
+		);
+		$order->set_date_modified( $time );
+		$order->save();
 		return $order;
 	}
 
