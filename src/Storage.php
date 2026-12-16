@@ -47,6 +47,35 @@ final class Storage {
 	}
 
 	/**
+	 * Make sure the order's issued invoice is kept as a file, whatever the storage setting, so it outlives its
+	 * order (#66). A kept file is left as it is; otherwise the PDF is printed once from the snapshot and kept
+	 * where `files` mode keeps it.
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return string|\WP_Error The kept file's path, or why it could not be kept.
+	 */
+	public static function keep_invoice( \WC_Order $order ) {
+		$record = Documents::get( $order );
+		if ( null === $record ) {
+			return new \WP_Error( 'perfpdf_no_invoice', __( 'this order has no invoice yet.', 'performant-pdf-invoices' ) );
+		}
+		if ( ! self::intact( $record ) ) {
+			return new \WP_Error( 'perfpdf_record_changed', __( 'the invoice record no longer matches its hash, so no PDF was made from it.', 'performant-pdf-invoices' ) );
+		}
+
+		$file = self::invoice_file( $order, $record );
+		if ( is_file( $file ) ) {
+			return $file;
+		}
+		$pdf = self::print( $order, $record['data'] );
+		if ( is_wp_error( $pdf ) ) {
+			return $pdf;
+		}
+		$cause = self::keep( $file, $pdf );
+		return null === $cause ? $file : new \WP_Error( 'perfpdf_not_kept', $cause );
+	}
+
+	/**
 	 * The paper a document prints on: Letter in the US, Canada, Mexico and the Philippines, A4 elsewhere, through
 	 * perfpdf_paper_size. A print property, not part of the snapshot.
 	 *

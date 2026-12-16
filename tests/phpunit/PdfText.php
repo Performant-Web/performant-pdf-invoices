@@ -142,6 +142,27 @@ final class PdfText {
 	}
 
 	/**
+	 * The document's information fields and properties, as `pdfinfo` prints them (Title, Author, Subject, Tagged, ...).
+	 * A field the PDF does not have is not in the array.
+	 *
+	 * @param string $pdf The PDF's bytes.
+	 * @return array<string, string>|null Field name => value, or null without pdfinfo.
+	 */
+	public static function info( string $pdf ): ?array {
+		$lines = self::run( 'pdfinfo -enc UTF-8', $pdf );
+		if ( null === $lines ) {
+			return null;
+		}
+		$info = array();
+		foreach ( $lines as $line ) {
+			if ( preg_match( '/^([^:]+):\s*(.*)$/u', $line, $m ) ) {
+				$info[ $m[1] ] = rtrim( $m[2] );
+			}
+		}
+		return $info;
+	}
+
+	/**
 	 * Runs a poppler tool on the PDF.
 	 *
 	 * @param string $command The tool and its options.

@@ -65,7 +65,7 @@ Nothing. The invoice was made from a copy of the order's details saved when it w
 
 = What happens to an invoice when I refund the order? =
 
-The invoice stays as issued. The Status tab and the order's "PDF documents" box mark it "Refunded" or "Partly refunded", and a note is added to the order.
+The invoice stays as issued. The Status tab and the order's "PDF documents" box mark it "Refunded" or "Partly refunded", and a note is added to the order. If you delete the refund, the mark follows what is still refunded, with a note.
 
 = Can an invoice number be skipped or used twice? =
 
@@ -74,6 +74,63 @@ No. Numbers are taken in sequence in a single step, so two orders invoiced at th
 = Does the plugin slow down my shop or checkout? =
 
 No. None of the PDF code loads on your shop's pages or in the checkout request. It loads only in the request that makes or downloads a PDF.
+
+= Letters show as boxes (□) in my invoice PDF =
+
+The PDF prints with its bundled fonts, which are embedded in every PDF and cover Latin, Greek and Cyrillic text. A box means those fonts have no character for that letter: the Fonts table on WooCommerce → PDF Invoices → Status says "Covered" for each script they can print, or "Missing <n> of <m> characters". Use "Print a test PDF" on the same tab to see your settings and template on a sample invoice.
+
+= "Allowed memory size of … bytes exhausted" when printing a large order =
+
+PHP ran out of memory while making the PDF. The plugin already raises the memory limit while it prints, to WordPress's own limit for heavy work (developers can change it with the `perfpdf_memory_limit` filter); if the error remains, ask your host to raise PHP's memory_limit. The Support tab's Copy diagnostics shows your current PHP memory limit.
+
+= My theme's invoice template stopped working after an update =
+
+A theme's own copy of the template lives in `woocommerce/pdf/` and declares the template version it was written for, `@version 1` today. The Checks on the Status tab warn when your copy "was written for template version <n>" older than the plugin's, or "declares no @version", and say what to compare it with. Variables that are ever deprecated keep working for two major versions.
+
+= "PDF invoice not created: …" =
+
+This order note means "Create PDF invoice" failed, and the rest of the note says why. Nothing was issued and no invoice number was taken, so fix the cause and run "Create PDF invoice" again from the order screen.
+
+= "PHP’s mbstring extension is missing, so PDFs can’t be printed." =
+
+The PDF engine needs PHP's mbstring and dom extensions, and the Checks on the Status tab show this message (or the same one for dom) when one is missing. Ask your host to enable the extension; the check passes once it is on.
+
+= For developers: how do I change the invoice or packing slip template? =
+
+Copy `templates/invoice.php` or `templates/packing-slip.php` from the plugin to `woocommerce/pdf/invoice.php` or `woocommerce/pdf/packing-slip.php` in your child theme (or theme), and edit the copy. The child theme's copy wins over the parent theme's, and the theme's over the plugin's.
+
+The template receives one variable, `$doc`, and reads nothing else: no WooCommerce calls and no database. It declares `@version 1` in its header. Keep it to CSS 2.1 and local files: the PDF engine loads nothing remote.
+
+Our promise: the version-1 keys below keep working in later versions. A key that is ever deprecated keeps working for two major versions, with a notice on the plugin's own Status tab only. The Status tab's Checks warn when your override declares no version or an older one.
+
+Version-1 keys of the invoice (`*` stands for each item of a list):
+
+* `version`, `type`, `locale`, `rtl`
+* `document.number`, `document.date`
+* `shop.name`, `shop.address.*`, `shop.tax_id`, `shop.logo`, `shop.logo_path`, `shop.accent`, `shop.footer`
+* `order.id`, `order.number`, `order.date`, `order.status`, `order.currency`, `order.payment_method`, `order.customer_note`
+* `billing.name`, `billing.company`, `billing.address.*`, `billing.email`, `billing.phone`
+* `shipping.name`, `shipping.company`, `shipping.address.*`, `shipping.method`
+* `lines.*.name`, `lines.*.sku`, `lines.*.quantity`, `lines.*.price.amount`, `lines.*.price.text`, `lines.*.total.amount`, `lines.*.total.text`, `lines.*.meta.*.label`, `lines.*.meta.*.value`
+* `totals.*.key`, `totals.*.label`, `totals.*.value`
+
+Version-1 keys of the packing slip, which has no amounts:
+
+* `version`, `type`, `locale`, `rtl`
+* `document.number`, `document.date`
+* `shop.name`, `shop.address.*`, `shop.tax_id`, `shop.logo`, `shop.logo_path`, `shop.accent`, `shop.footer`
+* `order.id`, `order.number`, `order.date`, `order.status`, `order.currency`, `order.payment_method`, `order.customer_note`
+* `billing.name`, `billing.company`, `billing.address.*`, `billing.email`, `billing.phone`
+* `shipping.name`, `shipping.company`, `shipping.address.*`, `shipping.method`
+* `lines.*.name`, `lines.*.sku`, `lines.*.quantity`, `lines.*.meta.*.label`, `lines.*.meta.*.value`
+* `totals` (always an empty list)
+
+Filters:
+
+* `perfpdf_document_data( $data, $order, $type )`: change the saved copy of the order's details a document is made from, before it is stored.
+* `perfpdf_template_path( $path, $type, $data )`: use a different template file for a document type.
+* `perfpdf_number_format( $formatted, $n, $issued, $settings )`: change how an invoice number is printed.
+* `perfpdf_paper_size( $paper, $data )`: print on `A4` or `letter` paper.
 
 == Changelog ==
 
@@ -87,6 +144,8 @@ No. None of the PDF code loads on your shop's pages or in the checkout request. 
 * Create PDF invoice: a new order action on the order screen gives the order its invoice number, date and a saved copy of its details, once. They never change afterwards, and a failed attempt takes no number. The result shows as an order note.
 * Status tab (WooCommerce → PDF Invoices → Status): every issued invoice, newest first, with its number, order, issue date, customer and total as they were when it was issued. An invoice whose saved record was changed outside the plugin is flagged.
 * Invoice downloads: a "PDF documents" box on the order screen shows the invoice's number and date with a download link, and customers get an "Invoice" button in My Account → Orders and a download link on the order's page. Only shop staff and the customer who placed the order can download it, through a link signed for them.
+* Deleting an order keeps its issued invoice: the PDF stays in the protected uploads folder (it is saved there first when the store keeps no files), the invoice number is never reused, and WooCommerce's log records where the PDF is. Switching to "Keep no files" leaves PDFs already kept in place.
+* Every invoice and packing slip PDF names itself in its file properties: the title, your shop's name as the author, and the document type as the subject, so archives and screen readers can tell what a file is without opening it. No customer details go there.
 * Status tab checks: a Checks section at the top of the Status tab says whether anything stops or degrades your PDF invoices (a missing numbering table, a folder for issued PDFs that can't be written or has lost its protection, a missing PHP extension, invoice records changed outside the plugin), each with its cause and how to fix it. Copy diagnostics lists the same problems.
 * Status tab checks: when a check doesn't pass, a line under the Checks points to Copy diagnostics on the Support tab, to paste into a support request.
 * Test PDF and font check: the Status tab has a "Print a test PDF" button that prints a sample invoice with your settings and template, without taking an invoice number, and a Fonts table that says which scripts (Latin, Greek, Cyrillic, Hebrew, Arabic, Chinese, Japanese, Korean) the PDF's fonts can print.
@@ -94,7 +153,9 @@ No. None of the PDF code loads on your shop's pages or in the checkout request. 
 * Order screen: when an invoice's saved record was changed outside the plugin, the "PDF documents" box says so, and how to fix it, instead of offering a download link that fails.
 * Copy diagnostics (WooCommerce → PDF Invoices → Support): the plain-text support block that lists your versions, settings, numbering, template overrides and any problems found, without customer data or your shop's details, with a button to copy it. Without JavaScript, select the text and copy it.
 * Site Health: Tools → Site Health → Info has a Performant PDF Invoices section with the same settings, numbering, PDF engine, template and problem lines, so WordPress's "Copy site info to clipboard" includes them.
-* Refunds: when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded" on the Status tab and in the order's "PDF documents" box, with an order note. The issued invoice, its number and its PDF stay exactly as issued.
+* Refunds: when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded" on the Status tab and in the order's "PDF documents" box, with an order note. Deleting a refund updates or removes the mark, with a note. The issued invoice, its number and its PDF stay exactly as issued.
 * Multisite: network-activating the plugin gives every site its invoice numbering table (on very large networks, a site gets it with its first invoice), and so does each site created afterwards. Each site numbers its invoices on its own.
 * PDF engine: a document's HTML printed as an A4 or US Letter PDF with the bundled Dompdf, with embedded fonts and no remote loading.
 * Front-end pages no longer load the plugin's settings code when another plugin saves a new option.
+* Developer FAQ: how to override the invoice and packing slip templates from a theme, the version-1 keys of each, and the four filters.
+* FAQ: entries titled with the messages people search: letters shown as boxes, "Allowed memory size … exhausted", theme templates after an update, "PDF invoice not created: …" and the missing mbstring or dom extension.
