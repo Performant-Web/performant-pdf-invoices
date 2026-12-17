@@ -36,6 +36,9 @@ final class SettingsFields {
 			'background_invoices'       => $this->field( 'documents', __( 'Make checkout invoices in the background', 'performant-pdf-invoices' ), 'checkbox' ) + array(
 				'help' => __( 'The order confirmation email goes without the invoice and says it will follow; the invoice is sent in a separate email a few moments later. Turn this on if placing an order is slow on your hosting.', 'performant-pdf-invoices' ),
 			),
+			'paper'                     => $this->field( 'documents', __( 'Paper size', 'performant-pdf-invoices' ), 'paper', true ) + array(
+				'help' => __( 'Invoices already kept as files keep the paper they were first printed on.', 'performant-pdf-invoices' ),
+			),
 			'prefix'                    => $this->field( 'numbers', __( 'Prefix', 'performant-pdf-invoices' ), 'text' ) + array( 'help' => $placeholders ),
 			'suffix'                    => $this->field( 'numbers', __( 'Suffix', 'performant-pdf-invoices' ), 'text' ) + array( 'help' => $placeholders ),
 			'padding'                   => $this->field( 'numbers', __( 'Digits', 'performant-pdf-invoices' ), 'number' ) + array(
@@ -92,6 +95,9 @@ final class SettingsFields {
 				break;
 			case 'storage':
 				self::storage( $name, $id, (string) $value );
+				break;
+			case 'paper':
+				self::paper( $name, $id, (string) $value );
 				break;
 			case 'logo':
 				self::logo( $name, $id, (int) $value );
@@ -157,13 +163,46 @@ final class SettingsFields {
 			'files'    => __( 'Keep each issued PDF as a file', 'performant-pdf-invoices' ),
 			'snapshot' => __( "Keep no files: save the order's details when the invoice is issued and rebuild the PDF from them when needed", 'performant-pdf-invoices' ),
 		);
-		foreach ( $modes as $mode => $label ) {
+		self::radios( $name, $id, $current, $modes );
+	}
+
+	/**
+	 * The paper radio group: automatic (the store's country), A4 or Letter.
+	 *
+	 * @param string $name    Input name.
+	 * @param string $id      Id prefix.
+	 * @param string $current The saved choice.
+	 */
+	private static function paper( string $name, string $id, string $current ): void {
+		$papers = array(
+			'auto'   => sprintf(
+				/* translators: 1: the countries that print on Letter, 2: the paper for the rest. */
+				__( 'Automatic (%1$s; %2$s elsewhere)', 'performant-pdf-invoices' ),
+				__( 'Letter in the US, Canada, Mexico and the Philippines', 'performant-pdf-invoices' ),
+				'A4'
+			),
+			'A4'     => __( 'A4', 'performant-pdf-invoices' ),
+			'letter' => __( 'Letter', 'performant-pdf-invoices' ),
+		);
+		self::radios( $name, $id, $current, $papers );
+	}
+
+	/**
+	 * One radio per option, each value named by its key.
+	 *
+	 * @param string                $name    Input name.
+	 * @param string                $id      Id prefix.
+	 * @param string                $current The saved value.
+	 * @param array<string, string> $options Value => label.
+	 */
+	private static function radios( string $name, string $id, string $current, array $options ): void {
+		foreach ( $options as $value => $label ) {
 			printf(
 				'<label for="%1$s-%2$s"><input type="radio" id="%1$s-%2$s" name="%3$s" value="%2$s" aria-describedby="%1$s-help"%4$s> %5$s</label><br>',
 				esc_attr( $id ),
-				esc_attr( $mode ),
+				esc_attr( (string) $value ),
 				esc_attr( $name ),
-				checked( $current, $mode, false ),
+				checked( $current, (string) $value, false ),
 				esc_html( $label )
 			);
 		}

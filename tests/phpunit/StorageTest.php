@@ -237,6 +237,55 @@ class StorageTest extends WP_UnitTestCase {
 		$this->assertSame( $paper, Storage::paper( array() ) );
 	}
 
+	public function test_the_paper_setting_overrides_the_base_country() {
+		update_option( 'woocommerce_default_country', 'US' );
+		update_option( Settings::OPTION, array( 'paper' => 'auto' ) );
+		$this->assertSame( 'letter', Storage::paper( array() ) );
+
+		update_option( Settings::OPTION, array( 'paper' => 'A4' ) );
+		$this->assertSame( 'A4', Storage::paper( array() ) );
+
+		update_option( 'woocommerce_default_country', 'DE' );
+		update_option( Settings::OPTION, array( 'paper' => 'letter' ) );
+		$this->assertSame( 'letter', Storage::paper( array() ) );
+	}
+
+	public function test_the_paper_filter_wins_over_the_setting() {
+		update_option( 'woocommerce_default_country', 'DE' );
+		update_option( Settings::OPTION, array( 'paper' => 'letter' ) );
+		add_filter( 'perfpdf_paper_size', static fn() => 'A4' );
+
+		$this->assertSame( 'A4', Storage::paper( array() ) );
+	}
+
+	public function test_a_kept_file_keeps_its_paper_when_the_setting_changes() {
+		update_option( 'woocommerce_default_country', 'DE' );
+		$order = $this->issued_order();
+		$first = Storage::invoice_pdf( $order );
+		$this->assertIsString( $first );
+
+		update_option( Settings::OPTION, array( 'paper' => 'letter' ) );
+
+		$this->assertSame( $first, Storage::invoice_pdf( $this->fresh( $order ) ) );
+	}
+
+	public function test_snapshot_reprints_on_the_chosen_paper() {
+		update_option( 'woocommerce_default_country', 'DE' );
+		update_option(
+			Settings::OPTION,
+			array(
+				'storage' => 'snapshot',
+				'paper'   => 'letter',
+			)
+		);
+		$order = $this->issued_order();
+
+		$pdf = Storage::invoice_pdf( $order );
+
+		$this->assertSame( 1, preg_match( '#/MediaBox\s*\[\s*[\d.]+\s+[\d.]+\s+([\d.]+)\s+([\d.]+)#', (string) $pdf, $m ) );
+		$this->assertSame( array( 612, 792 ), array( (int) round( (float) $m[1] ), (int) round( (float) $m[2] ) ) );
+	}
+
 	public function test_the_paper_filter_overrides_it_and_the_pdf_uses_it() {
 		update_option( 'woocommerce_default_country', 'GB' );
 		$seen = null;

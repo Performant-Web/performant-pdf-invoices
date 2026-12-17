@@ -131,6 +131,7 @@ final class Diagnostics {
 			__( 'Yearly reset', 'performant-pdf-invoices' ) => (bool) $s['yearly_reset'],
 			__( 'Starting number', 'performant-pdf-invoices' ) => (int) $s['start_number'],
 			__( 'Storage', 'performant-pdf-invoices' )   => (string) $s['storage'],
+			__( 'Paper', 'performant-pdf-invoices' )     => 'auto' === $s['paper'] ? 'auto (' . Storage::automatic_paper() . ')' : (string) $s['paper'],
 			__( 'Background PDFs', 'performant-pdf-invoices' ) => $s['background_invoices'] ? 'on' : 'off',
 			__( 'Shop name', 'performant-pdf-invoices' ) => $set( $s['shop_name'] ),
 			__( 'Tax ID', 'performant-pdf-invoices' )    => $set( $s['tax_id'] ),

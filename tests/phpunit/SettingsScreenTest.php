@@ -73,6 +73,25 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'files', $saved['storage'] );
 	}
 
+	public function test_the_paper_size_is_three_radios_with_the_current_one_checked() {
+		update_option( Settings::OPTION, array( 'paper' => 'letter' ) );
+		$this->screen->register_setting();
+		ob_start();
+		do_settings_sections( SettingsScreen::SLUG );
+		$html = (string) ob_get_clean();
+
+		$this->assertSame( 3, substr_count( $html, 'name="perfpdf_settings[paper]"' ) );
+		$this->assertStringContainsString( 'value="letter" aria-describedby="perfpdf-paper-help" checked', $html );
+		$this->assertStringNotContainsString( 'value="auto" aria-describedby="perfpdf-paper-help" checked', $html );
+	}
+
+	public function test_saving_a_paper_size_stores_it() {
+		$this->screen->register_setting();
+		update_option( Settings::OPTION, array( 'paper' => 'letter' ) );
+
+		$this->assertSame( 'letter', get_option( Settings::OPTION )['paper'] );
+	}
+
 	public function test_every_field_has_a_label_and_a_name() {
 		$this->screen->register_setting();
 		ob_start();
@@ -86,6 +105,6 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		foreach ( array( 'logo', 'invoice_statuses', 'packing_slip_statuses', 'storage' ) as $key ) {
 			$this->assertStringContainsString( sprintf( 'name="perfpdf_settings[%s]', $key ), $html, $key );
 		}
-		$this->assertSame( 4, substr_count( $html, '<fieldset><legend' ) );
+		$this->assertSame( 5, substr_count( $html, '<fieldset><legend' ) );
 	}
 }

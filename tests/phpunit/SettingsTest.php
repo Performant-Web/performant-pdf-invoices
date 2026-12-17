@@ -44,6 +44,7 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertFalse( $settings['yearly_reset'] );
 		$this->assertSame( 1, $settings['start_number'] );
 		$this->assertSame( 'files', $settings['storage'] );
+		$this->assertSame( 'auto', $settings['paper'] );
 	}
 
 	public function test_default_address_is_the_woocommerce_store_address() {
@@ -219,6 +220,16 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertFalse( Settings::get()['background_invoices'] );
 		$this->assertFalse( Settings::sanitize( array() )['background_invoices'] );
 		$this->assertTrue( Settings::sanitize( array( 'background_invoices' => '1' ) )['background_invoices'] );
+	}
+
+	public function test_paper_is_automatic_a4_or_letter() {
+		$this->assertSame( 'auto', Settings::sanitize( array() )['paper'] );
+		$this->assertSame( 'A4', Settings::sanitize( array( 'paper' => 'A4' ) )['paper'] );
+		$this->assertSame( 'letter', Settings::sanitize( array( 'paper' => 'letter' ) )['paper'] );
+		$this->assertSame( 'auto', Settings::sanitize( array( 'paper' => 'auto' ) )['paper'] );
+		foreach ( array( 'Letter', 'legal', '', array( 'A4' ) ) as $bad ) {
+			$this->assertSame( 'auto', Settings::sanitize( array( 'paper' => $bad ) )['paper'] );
+		}
 	}
 
 	public function test_storage_is_files_or_snapshot() {
