@@ -148,6 +148,10 @@ Filters:
 * `perfpdf_defer_after_ms( $limit )`: the median print time in milliseconds (300) of the site's last five invoices over which the invoice of an order being placed is made in the background.
 * `perfpdf_background_line_threshold( $lines )`: the most lines (200) an invoice may have and still be made while an email is sent; larger ones are made in the background and sent in their own email.
 
+= How do I get help? =
+
+Open WooCommerce → PDF Invoices → Support, click Copy diagnostics, and paste the text into your post on the support forum. It lists versions, settings and any problems found, with no customer data, email addresses or links beyond your site's domain.
+
 == Screenshots ==
 
 1. A printed invoice: your logo and colour, prices with the currency symbol, and Greek and Cyrillic product names.
@@ -159,6 +163,19 @@ Filters:
 
 * DejaVu Sans (bundled with Dompdf): Bitstream Vera licence and public domain changes, https://dejavu-fonts.github.io/License.html
 * Droid Sans Fallback, © 2005–2008 The Android Open Source Project: Apache License 2.0, in `assets/fonts/DroidSansFallback-LICENSE.txt`.
+
+== Privacy ==
+
+Performant PDF Invoices stores the records below on your site and sends nothing anywhere.
+
+* **Invoice records:** when an invoice is issued, a copy of the order's details is saved in the order's data: the invoice number and date, your shop's details, the customer's name, billing and shipping address, email and phone, the items and the totals. The invoice never changes after that, even if the order is edited later.
+* **Packing slip records:** a packing slip is saved in the order's data the same way, with the customer's shipping address.
+* **PDF files:** with the default storage setting, each issued PDF is also kept as a file in `wp-content/uploads/performant-pdf-invoices/`. The folder has an empty index file so its contents can't be listed, and on Apache a rule refuses direct requests to it: the plugin serves the files itself. With "Keep no files", no PDF is written; the PDF is printed again from the saved copy when it is needed.
+* **Who can read them:** shop staff who can edit orders, and the logged-in customer whose order it is. Nobody else can download an invoice or packing slip.
+* **Personal data export:** WooCommerce's personal-data export (Tools → Export Personal Data) includes the invoice and packing-slip records of the customer's orders, as they were issued. WordPress's privacy policy guide includes suggested text about them.
+* **Personal data erasure:** when WooCommerce erases an order's personal data (Tools → Erase Personal Data, with "Remove personal data from orders on request" on), the personal details on the packing slip are removed. Invoices are kept unchanged as accounting records, and the erasure report says so.
+* **Uninstall:** deleting the plugin removes its settings, its invoice numbering table and its temporary data. It keeps the invoice and packing-slip records on the orders, so reinstalling continues the numbering without reusing a number, and it keeps the stored PDF files unless "Delete stored PDF files when the plugin is deleted" was ticked.
+* **Nothing leaves your site:** no tracking, no usage statistics, no outside services, and no remote fonts or images in the PDFs.
 
 == Changelog ==
 
