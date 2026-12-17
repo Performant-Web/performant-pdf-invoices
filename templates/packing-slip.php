@@ -31,7 +31,7 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 <meta name="description" content="<?php echo esc_attr__( 'Packing slip', 'performant-pdf-invoices' ); ?>">
 <style>
 	@page { margin: 18mm 16mm; }
-	body { font-family: "DejaVu Sans", sans-serif; font-size: 10pt; color: #222222; line-height: 1.4; margin: 0; }
+	body { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 10pt; color: #222222; line-height: 1.4; margin: 0; }
 	table { width: 100%; border-collapse: collapse; }
 	th, td { vertical-align: top; text-align: left; padding: 0; }
 	[dir="rtl"] th, [dir="rtl"] td { text-align: right; }

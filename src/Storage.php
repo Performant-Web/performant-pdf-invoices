@@ -179,7 +179,7 @@ final class Storage {
 	public static function print( \WC_Order $order, array $data ) {
 		$start = hrtime( true );
 		try {
-			return Pdf::render( Template::html( $data ), self::paper( $data ) );
+			return Pdf::render( Template::html( $data ), self::paper( $data ), (int) ( $data['order']['id'] ?? 0 ) );
 		} catch ( PdfFailed $e ) {
 			self::log( $order, $e->getMessage(), 'Could not print the PDF for order %d: %s' );
 			/* translators: %s: the PDF engine's message. */

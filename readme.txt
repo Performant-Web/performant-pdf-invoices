@@ -155,6 +155,11 @@ Filters:
 3. Settings: your shop's name, address, tax ID, logo, accent colour and footer text.
 4. Status: every issued invoice, from the copy saved when it was issued.
 
+== Credits ==
+
+* DejaVu Sans (bundled with Dompdf): Bitstream Vera licence and public domain changes, https://dejavu-fonts.github.io/License.html
+* Droid Sans Fallback, © 2005–2008 The Android Open Source Project: Apache License 2.0, in `assets/fonts/DroidSansFallback-LICENSE.txt`.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -195,3 +200,4 @@ Filters:
 * Developer FAQ: how to override the invoice and packing slip templates from a theme, the version-1 keys of each, and the four filters.
 * FAQ: entries titled with the messages people search: letters shown as boxes, "Allowed memory size … exhausted", theme templates after an update, "PDF invoice not created: …" and the missing mbstring or dom extension.
 * Uninstall: deleting the plugin removes its settings, numbering table, temporary data and scheduled tasks on every site. Issued invoices stay on their orders, and the numbering continues from them after a reinstall. A new setting, off by default, also deletes the stored PDF files.
+* Every script prints: Hebrew and Arabic read right to left, with Arabic letters joined and table columns mirrored when your store's language is written right to left; Chinese, Japanese and Korean print with the bundled Droid Sans Fallback font. A character no bundled font has is written to the WooCommerce log (WooCommerce → Status → Logs, source performant-pdf-invoices), and the PDF is still printed.

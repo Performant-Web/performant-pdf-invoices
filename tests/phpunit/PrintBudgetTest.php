@@ -31,7 +31,7 @@ class PrintBudgetTest extends WP_UnitTestCase {
 			'10-line invoice'       => array( 'invoice-10-lines', 300, 32 ),
 			'10-line invoice, logo' => array( 'invoice-logo', 300, 32 ),
 			'10-line invoice, RTL'  => array( 'invoice-rtl', 300, 32 ),
-			'10-line invoice, CJK'  => array( 'invoice-cjk', 300, 32 ),
+			'10-line invoice, CJK'  => array( 'invoice-cjk', 600, 48 ),
 			'packing slip'          => array( 'packing-slip', 300, 32 ),
 			'50-line invoice'       => array( 'invoice-50-lines', 3000, null ),
 			'200-line invoice'      => array( 'invoice-200-lines', 3000, null ),

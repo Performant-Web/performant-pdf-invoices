@@ -1,0 +1,101 @@
+{
+	"version": 1,
+	"type": "invoice",
+	"document": {
+		"number": "INV-0042",
+		"date": "2026-12-01T10:15:00+00:00"
+	},
+	"shop": {
+		"name": "مقهى القاهرة",
+		"address": [
+			"12 Bean Street",
+			"1011 AB Amsterdam",
+			"Netherlands"
+		],
+		"tax_id": "NL123456789B01",
+		"logo": 0,
+		"accent": "#1d6b52",
+		"footer": "Thank you for your order. Payment terms: 14 days."
+	},
+	"order": {
+		"id": 101,
+		"number": "1001",
+		"date": "2026-11-30T16:40:00+00:00",
+		"status": "completed",
+		"currency": "EUR",
+		"payment_method": "Bank transfer",
+		"customer_note": "Please leave at the door."
+	},
+	"billing": {
+		"name": "محمد علي",
+		"company": "Analytical Engines Ltd",
+		"address": [
+			"1 Babbage Road",
+			"London",
+			"SW1A 1AA",
+			"United Kingdom"
+		],
+		"email": "ada@example.test",
+		"phone": "+44 20 7946 0000"
+	},
+	"shipping": {
+		"name": "Ada Lovelace",
+		"company": "",
+		"address": [
+			"2 Difference Lane",
+			"London",
+			"SW1A 2AA",
+			"United Kingdom"
+		],
+		"method": "Flat rate"
+	},
+	"lines": [
+		{
+			"name": "حبوب القهوة",
+			"sku": "ESP-1KG",
+			"meta": [],
+			"quantity": 2,
+			"price": {
+				"amount": "10.00",
+				"text": "12.50 ر.س"
+			},
+			"total": {
+				"amount": "10.00",
+				"text": "12.50 ر.س"
+			}
+		},
+		{
+			"name": "سلام عليكم",
+			"sku": "MOKA-3",
+			"meta": [],
+			"quantity": 1,
+			"price": {
+				"amount": "10.00",
+				"text": "89.00 ر.س"
+			},
+			"total": {
+				"amount": "10.00",
+				"text": "89.00 ر.س"
+			}
+		}
+	],
+	"totals": [
+		{
+			"key": "cart_subtotal",
+			"label": "Subtotal:",
+			"value": "114,00 €"
+		},
+		{
+			"key": "shipping",
+			"label": "Shipping:",
+			"value": "5,00 € via Flat rate"
+		},
+		{
+			"key": "order_total",
+			"label": "Total:",
+			"value": "119,00 € (includes 20,66 € VAT)"
+		}
+	],
+	"locale": "ar",
+	"rtl": true
+}
