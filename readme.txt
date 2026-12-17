@@ -23,7 +23,7 @@ Performant PDF Invoices gives your WooCommerce orders a proper PDF invoice: numb
 * **Bulk printing:** select up to 50 orders in WooCommerce → Orders and choose "PDF invoices" or "PDF packing slips": one PDF opens with each order's document on its own page, ready to print or save. Orders without an invoice are skipped and named; packing slips are created for orders that have none.
 * **Storage:** keep each issued PDF as a file in a protected uploads folder (the default), or keep no files and print the PDF from the saved copy each time it is downloaded. In both cases the invoice reads the same every time.
 * **Refunds:** when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded". The invoice itself, its number and its PDF stay exactly as issued.
-* **Paper:** US Letter for stores based in the US, Canada, Mexico and the Philippines, A4 elsewhere.
+* **Paper:** A4 or US Letter. Automatic by default: Letter for stores based in the US, Canada, Mexico and the Philippines, A4 elsewhere; or choose A4 or Letter in the settings.
 * **Fonts:** the bundled fonts are embedded in every PDF and print Latin, Greek and Cyrillic text. The Status tab's Fonts table shows which scripts your PDF can print.
 * **Status tab:** every issued invoice and packing slip, newest first, every PDF that failed with its cause and a Retry button, with checks that tell you when something stops or degrades your PDFs, each with its cause and how to fix it. A "Print a test PDF" button shows your settings and template on a sample invoice without taking a number.
 * **Theme templates:** copy the invoice template to `woocommerce/pdf/` in your theme to change it. The Status tab tells you when your copy is older than the plugin's template.
@@ -148,6 +148,10 @@ Filters:
 * `perfpdf_defer_after_ms( $limit )`: the median print time in milliseconds (300) of the site's last five invoices over which the invoice of an order being placed is made in the background.
 * `perfpdf_background_line_threshold( $lines )`: the most lines (200) an invoice may have and still be made while an email is sent; larger ones are made in the background and sent in their own email.
 
+= How do I get help? =
+
+Open WooCommerce → PDF Invoices → Support, click Copy diagnostics, and paste the text into your post on the support forum. It lists versions, settings and any problems found, with no customer data, email addresses or links beyond your site's domain.
+
 == Screenshots ==
 
 1. A printed invoice: your logo and colour, prices with the currency symbol, and Greek and Cyrillic product names.
@@ -155,11 +159,30 @@ Filters:
 3. Settings: your shop's name, address, tax ID, logo, accent colour and footer text.
 4. Status: every issued invoice, from the copy saved when it was issued.
 
+== Credits ==
+
+* DejaVu Sans (bundled with Dompdf): Bitstream Vera licence and public domain changes, https://dejavu-fonts.github.io/License.html
+* Droid Sans Fallback, © 2005–2008 The Android Open Source Project: Apache License 2.0, in `assets/fonts/DroidSansFallback-LICENSE.txt`.
+
+== Privacy ==
+
+Performant PDF Invoices stores the records below on your site and sends nothing anywhere.
+
+* **Invoice records:** when an invoice is issued, a copy of the order's details is saved in the order's data: the invoice number and date, your shop's details, the customer's name, billing and shipping address, email and phone, the items and the totals. The invoice never changes after that, even if the order is edited later.
+* **Packing slip records:** a packing slip is saved in the order's data the same way, with the customer's shipping address.
+* **PDF files:** with the default storage setting, each issued PDF is also kept as a file in `wp-content/uploads/performant-pdf-invoices/`. The folder has an empty index file so its contents can't be listed, and on Apache a rule refuses direct requests to it: the plugin serves the files itself. With "Keep no files", no PDF is written; the PDF is printed again from the saved copy when it is needed.
+* **Who can read them:** shop staff who can edit orders, and the logged-in customer whose order it is. Nobody else can download an invoice or packing slip.
+* **Personal data export:** WooCommerce's personal-data export (Tools → Export Personal Data) includes the invoice and packing-slip records of the customer's orders, as they were issued. WordPress's privacy policy guide includes suggested text about them.
+* **Personal data erasure:** when WooCommerce erases an order's personal data (Tools → Erase Personal Data, with "Remove personal data from orders on request" on), the personal details on the packing slip are removed. Invoices are kept unchanged as accounting records, and the erasure report says so.
+* **Uninstall:** deleting the plugin removes its settings, its invoice numbering table and its temporary data. It keeps the invoice and packing-slip records on the orders, so reinstalling continues the numbering without reusing a number, and it keeps the stored PDF files unless "Delete stored PDF files when the plugin is deleted" was ticked.
+* **Nothing leaves your site:** no tracking, no usage statistics, no outside services, and no remote fonts or images in the PDFs.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * Uninstall keeps the highest invoice number each sequence ever issued (one option per site), so a deleted order's number is not issued again after a reinstall.
+* Paper size setting: automatic (the store's country, as before), A4 or Letter. Invoices already kept as files keep their paper.
 * Automatic invoices add a private order note, "PDF invoice <number> issued.", once, as the manual "Create PDF invoice" action does.
 * Background PDFs: when this site's recent invoices took more than 300 ms to make (the median of the last five), the invoice of an order being placed is made in the background and follows in a separate email, so checkout stays fast. It switches back by itself when prints get faster. Copy diagnostics and Site Health show "Background PDFs" and the recent print median.
 * Status tab: "Waiting to be made in the background" lists the invoices still scheduled to be made in the background. An invoice that has waited more than 10 minutes is marked late, and the tab says what causes it (WordPress's scheduler, WP-Cron) and how to fix it.
@@ -169,7 +192,7 @@ Filters:
 * Default invoice and packing slip templates as HTML, overridable from the theme in `woocommerce/pdf/`.
 * Gap-free invoice numbering: an atomic sequence that holds under parallel orders, and the number format (prefix, suffix, padding, yearly reset).
 * Document data: the snapshot of an order that invoices and packing slips are built from, with prices formatted in the order's currency at issue time. Developers can adjust it with the `perfpdf_document_data` filter.
-* Issued invoices are kept as PDF files in a protected uploads folder (the default), or printed from their issue-time snapshot each time when the store keeps no files. Letter paper for stores based in the US, Canada, Mexico and the Philippines, A4 elsewhere; developers can change it with the `perfpdf_paper_size` filter.
+* Issued invoices are kept as PDF files in a protected uploads folder (the default), or printed from their issue-time snapshot each time when the store keeps no files. Paper is automatic by default (Letter for stores based in the US, Canada, Mexico and the Philippines, A4 elsewhere), or A4 or Letter as chosen in the settings; developers can change it with the `perfpdf_paper_size` filter.
 * Automatic invoices: an order that reaches one of the invoice statuses gets its invoice, attached to the customer's processing, completed and on-hold emails and to the "Order details" email. The order placed at checkout gets its invoice on the confirmation email; when it is made in the background instead (the "Make checkout invoices in the background" setting, or the `perfpdf_defer_invoice` filter), the email says so and the invoice follows in a separate email. If a PDF fails, the email still goes out on time; the failure is logged and noted on the order, and the print is retried up to three times; a successful retry sends the invoice in a separate email, once.
 * Large orders: an invoice of more than 200 lines is never made while an email is being sent. The email goes out on time without it, the order is noted, and the invoice is made in the background and sent in a "Your invoice for order #…" email, which you can switch off under WooCommerce → Settings → Emails. Developers can change the size with the `perfpdf_background_line_threshold` filter.
 * Settings screen (WooCommerce → PDF Invoices): your shop's name, address, tax ID, logo, accent colour and footer text; the order statuses that create the invoice and the packing slip; the invoice number format and starting number; and whether to keep issued PDFs as files or rebuild them from a saved copy of the order's details.
@@ -196,3 +219,4 @@ Filters:
 * Developer FAQ: how to override the invoice and packing slip templates from a theme, the version-1 keys of each, and the four filters.
 * FAQ: entries titled with the messages people search: letters shown as boxes, "Allowed memory size … exhausted", theme templates after an update, "PDF invoice not created: …" and the missing mbstring or dom extension.
 * Uninstall: deleting the plugin removes its settings, numbering table, temporary data and scheduled tasks on every site. Issued invoices stay on their orders, and the numbering continues from them after a reinstall. A new setting, off by default, also deletes the stored PDF files.
+* Every script prints: Hebrew and Arabic read right to left, with Arabic letters joined and table columns mirrored when your store's language is written right to left; Chinese, Japanese and Korean print with the bundled Droid Sans Fallback font. A character no bundled font has is written to the WooCommerce log (WooCommerce → Status → Logs, source performant-pdf-invoices), and the PDF is still printed.

@@ -1,0 +1,8 @@
+{
+    "droid sans fallback": {
+        "normal": "DroidSansFallback",
+        "bold": "DroidSansFallback",
+        "italic": "DroidSansFallback",
+        "bold_italic": "DroidSansFallback"
+    }
+}

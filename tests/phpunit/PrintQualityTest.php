@@ -126,7 +126,7 @@ class PrintQualityTest extends WP_UnitTestCase {
 	public static function reading_cases(): array {
 		return array(
 			'logo'    => array( 'invoice-logo', array( 'Fixture Coffee Roasters', 'Invoice', 'INV-0011', 'Zoë Müller', 'Zoë Müller, Αθήνα, Москва', 'Product 010', '65,00 €', 'Thank you for your order.' ) ),
-			'Arabic'  => array( 'invoice-rtl', array( 'محمصة القهوة', 'INV-0012', 'فاطمة الزهراء', 'قهوة عربية 001', 'قهوة عربية 010', '65,00 €' ) ),
+			'Arabic'  => array( 'invoice-rtl', array( 'INV-0012', 'محمصة القهوة', 'فاطمة الزهراء', '001 قهوة عربية', '010 قهوة عربية', '65,00 €' ) ),
 			'Chinese' => array( 'invoice-cjk', array( '北京咖啡烘焙', 'INV-0013', '王小明', '咖啡豆 001', '咖啡豆 010', '65,00 €' ) ),
 		);
 	}
@@ -159,6 +159,8 @@ class PrintQualityTest extends WP_UnitTestCase {
 		if ( null === $text ) {
 			$this->markTestSkipped( 'pdftotext is not in this dev image.' );
 		}
+		// Right-to-left words come back in drawing order and Arabic letters as the joined forms the PDF draws (#29's Rtl).
+		$text   = (string) \Normalizer::normalize( RtlTest::logical( $text ), \Normalizer::FORM_KC );
 		$offset = 0;
 		foreach ( $parts as $part ) {
 			$at = strpos( $text, $part, $offset );

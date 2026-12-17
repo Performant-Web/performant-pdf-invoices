@@ -119,6 +119,16 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringEndsWith( "-- Problems --\nNone\n\n=== End of diagnostics ===\n", $text );
 	}
 
+	public function test_the_paper_setting_and_what_auto_resolves_to() {
+		update_option( 'woocommerce_default_country', 'DE' );
+		update_option( Settings::OPTION, array( 'paper' => 'auto' ) );
+		$this->assertStringContainsString( 'Paper: auto (A4)', Diagnostics::text() );
+
+		update_option( Settings::OPTION, array( 'paper' => 'letter' ) );
+		$this->assertStringContainsString( 'Paper: letter', Diagnostics::text() );
+		$this->assertStringNotContainsString( 'Paper: auto', Diagnostics::text() );
+	}
+
 	public function test_background_pdfs_and_the_recent_print_median() {
 		delete_option( PrintTimes::OPTION );
 		$text = Diagnostics::text();

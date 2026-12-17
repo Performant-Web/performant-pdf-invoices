@@ -34,13 +34,14 @@ final class Pdf {
 	/**
 	 * The PDF's bytes for a complete HTML document.
 	 *
-	 * @param string $html  The document's HTML (Template::html()).
-	 * @param string $paper A4 or letter.
+	 * @param string $html     The document's HTML (Template::html()).
+	 * @param string $paper    A4 or letter.
+	 * @param int    $order_id The order the document is for, named in the log when characters have no font.
 	 * @return string The PDF.
 	 * @throws \InvalidArgumentException For any other paper.
 	 * @throws PdfFailed When the engine fails or makes something that is not a PDF.
 	 */
-	public static function render( string $html, string $paper = 'A4' ): string {
+	public static function render( string $html, string $paper = 'A4', int $order_id = 0 ): string {
 		if ( ! in_array( $paper, self::PAPERS, true ) ) {
 			throw new \InvalidArgumentException( esc_html( 'Unknown paper: ' . $paper ) );
 		}
@@ -55,7 +56,9 @@ final class Pdf {
 		}
 
 		try {
-			$pdf = self::print_html( $html, $paper );
+			self::log_missing( $html, $order_id );
+			$rtl = (bool) preg_match( '/<html[^>]*\sdir="rtl"/i', $html );
+			$pdf = self::print_html( Rtl::html( $html, $rtl ), $paper );
 		} catch ( \Throwable $e ) {
 			throw new PdfFailed( $e->getMessage(), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- the engine's own message, for the log; escaped where it is shown.
 		} finally {
@@ -83,6 +86,25 @@ final class Pdf {
 	}
 
 	/**
+	 * Logs, once per document, the characters no bundled font has (Must never 4). The PDF is printed all the same.
+	 *
+	 * @param string $html     The document's HTML.
+	 * @param int    $order_id The order, for the log line.
+	 */
+	private static function log_missing( string $html, int $order_id ): void {
+		$text    = html_entity_decode( wp_strip_all_tags( (string) preg_replace( '#<head.*?</head>#si', '', $html ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$missing = Fonts::missing( $text );
+		if ( array() === $missing || ! function_exists( 'wc_get_logger' ) ) {
+			return;
+		}
+		$points = array_map( static fn( int $point ): string => sprintf( 'U+%04X', $point ), $missing );
+		wc_get_logger()->warning(
+			sprintf( 'Order %d: %d characters have no font: %s', $order_id, count( $missing ), implode( ' ', $points ) ),
+			array( 'source' => 'performant-pdf-invoices' )
+		);
+	}
+
+	/**
 	 * Runs Dompdf with remote loading, PHP and JavaScript off, and file access limited to the plugin and uploads.
 	 *
 	 * @param string $html  The document's HTML.
@@ -98,6 +120,8 @@ final class Pdf {
 		$options->setDefaultFont( 'DejaVu Sans' );
 		$options->setTempDir( get_temp_dir() );
 		$options->setFontCache( get_temp_dir() );
+		// Dompdf's own fonts come from its folder; the fallback family from ours, through installed-fonts.json there.
+		$options->setFontDir( Fonts::dir() );
 		// The logo is a local file in uploads (Template adds shop.logo_path); nothing else may be read.
 		$options->setChroot( array( PERFPDF_DIR, wp_get_upload_dir()['basedir'] ) );
 

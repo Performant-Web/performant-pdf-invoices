@@ -165,8 +165,9 @@ class PdfTest extends WP_UnitTestCase {
 
 	public function test_the_memory_limit_is_raised_through_its_filter() {
 		// A starting limit above what the suite already uses, and a raised one the filter picks, so the test does not
-		// depend on WP_MAX_MEMORY_LIMIT or on how much memory the tests before it took.
-		$start  = (int) ceil( memory_get_usage() / MB_IN_BYTES ) + 64;
+		// depend on WP_MAX_MEMORY_LIMIT or on how much memory the tests before it took. The real usage, which is what
+		// PHP compares a new limit with: after a large PDF it can be well above the usage PHP reports by default.
+		$start  = (int) ceil( memory_get_usage( true ) / MB_IN_BYTES ) + 64;
 		$wanted = ( $start + 64 ) . 'M';
 		$seen   = array();
 		add_filter(

@@ -20,6 +20,11 @@ final class Settings {
 	public const STORAGE_MODES = array( 'files', 'snapshot' );
 
 	/**
+	 * Automatic follows the store's base country (Storage::paper()); A4 and letter always print that paper.
+	 */
+	public const PAPERS = array( 'auto', 'A4', 'letter' );
+
+	/**
 	 * The defaults. The shop name and address follow the site title and WooCommerce's store address.
 	 *
 	 * @return array<string, mixed>
@@ -35,6 +40,7 @@ final class Settings {
 			'invoice_statuses'          => array( 'processing', 'completed' ),
 			'packing_slip_statuses'     => array( 'processing' ),
 			'background_invoices'       => false,
+			'paper'                     => 'auto',
 			'prefix'                    => '',
 			'suffix'                    => '',
 			'padding'                   => 0,
@@ -99,6 +105,7 @@ final class Settings {
 			'invoice_statuses'          => self::clean_statuses( $input['invoice_statuses'] ?? array() ),
 			'packing_slip_statuses'     => self::clean_statuses( $input['packing_slip_statuses'] ?? array() ),
 			'background_invoices'       => ! empty( $input['background_invoices'] ),
+			'paper'                     => in_array( $input['paper'] ?? '', self::PAPERS, true ) ? $input['paper'] : 'auto',
 			'prefix'                    => $text( 'prefix' ),
 			'suffix'                    => $text( 'suffix' ),
 			'padding'                   => max( 0, min( 10, self::to_int( $input['padding'] ?? 0 ) ) ),

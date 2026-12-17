@@ -24,7 +24,7 @@ is in [`Diagnostics/`](Diagnostics/README.md).
 | `PdfFailed` | Thrown by `Pdf::render()`, the engine's error as `previous` | (exception) | `PdfTest` |
 | `Documents` | Issues an order's invoice record exactly once, and reads it | `issue()`, `get()` | `DocumentsTest`; e2e `order-invoice` |
 | `PackingSlips` | Gives an order its packing slip record (no number) on the configured statuses or on request, and prints it from the snapshot | `status_changed()` (`woocommerce_order_status_changed`), `create()`, `update()`, `get()`, `pdf()` | `PackingSlipsTest`, `PlaceOrderBudgetTest`; e2e `packing-slip` |
-| `Storage` | The issued invoice's PDF bytes, from the stored file or the snapshot; paper size (`perfpdf_paper_size`) | `invoice_pdf()`, `keep_invoice()`, `paper()`, `invoice_file()`, `base_dir()`, `take_print_ms()` | `StorageTest` |
+| `Storage` | The issued invoice's PDF bytes, from the stored file or the snapshot; paper size (the setting, `perfpdf_paper_size`) | `invoice_pdf()`, `keep_invoice()`, `paper()`, `automatic_paper()`, `invoice_file()`, `base_dir()`, `take_print_ms()` | `StorageTest` |
 | `Automation` | Issues the invoice on the configured statuses and attaches it to the customer emails, the confirmation email at checkout included; deferred invoices and successful retries follow in a separate email; a failure never stops an email | `status_changed()` (`woocommerce_order_status_changed`), `attach()` (`woocommerce_email_attachments`), `deferred_notice()` (`woocommerce_email_order_details`), `print_invoice()` (`perfpdf_print_invoice`), `retry()` (`perfpdf_retry_invoice`), `on_page_load()`, `placing_order()`, `clean_up()` | `AutomationTest`; e2e `order-invoice` |
 | `PrintTimes` | The last 5 invoice print times (`perfpdf_print_times`, not autoloaded); slow when 3+ and their median is over 300 ms (`perfpdf_defer_after_ms`) | `record()`, `all()`, `median()`, `slow()` | `PrintTimesTest` |
 | `Background` | Huge invoices (over 200 lines, `perfpdf_background_line_threshold`): no PDF on the email, printed by Action Scheduler and sent in the "invoice ready" email, once | `too_large()`, `defer()`, `run()` (`perfpdf_print_in_background`), `send_ready()`, `email_classes()` (`woocommerce_email_classes`) | `BackgroundTest` |
@@ -36,6 +36,7 @@ is in [`Diagnostics/`](Diagnostics/README.md).
 | `Account` | The "Invoice" button and link in My Account | `register()`, `actions()`, `link()` | `DownloadTest`; e2e `download` |
 | `Sample` | The fixed document behind "Print a test PDF"; takes no number | `document()` | `SampleTest`; e2e `status-test-pdf` |
 | `Fonts` | Which scripts the bundled fonts cover, for the Status tab | `files()`, `labels()`, `coverage()` | `FontsTest` |
+| `Rtl` | Right-to-left text before Dompdf: Arabic letters joined, Hebrew and Arabic runs put in visual order | `html()`, `line()`, `shape()` | `RtlTest`; e2e `rtl` |
 | `Checks` | What stops or degrades PDF invoices, each `pass`, `warn` or `fail` | `run()`, `problems()`, `php_extensions()` | `ChecksTest`; e2e `status` |
 | `Diagnostics` | The plugin's Copy diagnostics block and its Site Health sections | `text()`, `sections()` | `DiagnosticsTest`; e2e `support` |
 
