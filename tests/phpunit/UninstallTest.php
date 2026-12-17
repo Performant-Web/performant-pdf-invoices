@@ -9,6 +9,7 @@ namespace Performant\PdfInvoices\Tests;
 
 use Performant\PdfInvoices\Documents;
 use Performant\PdfInvoices\Plugin;
+use Performant\PdfInvoices\PrintTimes;
 use Performant\PdfInvoices\Sequence;
 use Performant\PdfInvoices\Settings;
 use WP_UnitTestCase;
@@ -71,6 +72,7 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( Settings::OPTION, array( 'prefix' => 'INV-' ) );
 		Sequence::next( 'invoice' );
 		set_transient( 'perfpdf_test_failed_1', 'cause', MINUTE_IN_SECONDS );
+		update_option( PrintTimes::OPTION, array( 120, 340, 90 ), false );
 		$order = $this->order_with_record( 5, '2026-03-01T10:00:00+00:00' );
 		$order->update_meta_data( '_perfpdf_packing_slip', array( 'number' => 5 ) );
 		$order->update_meta_data( '_perfpdf_failure', array( 'message' => 'x' ) );
@@ -84,6 +86,7 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( Sequence::VERSION_OPTION ) );
 		$this->assertFalse( $this->table_exists( Sequence::table() ) );
 		$this->assertFalse( get_transient( 'perfpdf_test_failed_1' ) );
+		$this->assertFalse( get_option( PrintTimes::OPTION ) );
 		$this->assertSame( array( 'invoice' => 1 ), get_option( Sequence::HIGH_WATER_OPTION ) );
 		// WordPress 6.6+ writes 'off' where older versions wrote 'no'; either way it is not loaded on every request.
 		$this->assertContains( $this->autoload_of( Sequence::HIGH_WATER_OPTION ), array( 'no', 'off' ) );
