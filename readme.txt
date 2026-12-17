@@ -181,6 +181,7 @@ Performant PDF Invoices stores the records below on your site and sends nothing 
 
 = 0.1.0 =
 * In development.
+* Uninstall also removes the recent print times that decide when checkout invoices are made in the background.
 * Uninstall keeps the highest invoice number each sequence ever issued (one option per site), so a deleted order's number is not issued again after a reinstall.
 * Paper size setting: automatic (the store's country, as before), A4 or Letter. Invoices already kept as files keep their paper.
 * Automatic invoices add a private order note, "PDF invoice <number> issued.", once, as the manual "Create PDF invoice" action does.

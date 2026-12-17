@@ -4,13 +4,16 @@ import { resetPluginData, wp } from '../utils/org-flows';
 
 // QUALITY §3 lifecycle and §3.1 leftover scan (performant-pdf-invoices#46): activate, visit every tab, issue an
 // invoice, deactivate, uninstall. debug.log stays clean, and afterwards nothing of ours is left on the site but the
-// kept order meta (`_perfpdf_invoice`, `_perfpdf_packing_slip`) and, with the box unticked, the PDF folder (SPEC §10).
+// kept order meta (`_perfpdf_invoice`, `_perfpdf_packing_slip`), the kept `perfpdf_high_water` option and, with the
+// box unticked, the PDF folder (SPEC §10).
 //
 // The plugin folder is the developer's checkout (a bind mount), so uninstall runs through WP-CLI with --skip-delete:
 // the same uninstall.php the Plugins screen's "Delete" runs, without removing the files.
 
 const SETTINGS = '/wp-admin/admin.php?page=perfpdf';
 const KEPT_META = [ '_perfpdf_invoice', '_perfpdf_packing_slip' ];
+// The highest number each sequence issued, kept so a reinstall never reissues one (SPEC §10, #172).
+const KEPT_OPTIONS = [ 'perfpdf_high_water' ];
 
 // Names the e2e suite's own fixtures use on the shared dev site, not the plugin: the fixture theme's mods, the
 // frontend-zero options, visual.spec's logo meta and no-outbound's log in uploads.
@@ -111,7 +114,8 @@ test.describe( 'Org pain suite: lifecycle', () => {
 		wp( 'plugin', 'uninstall', 'performant-pdf-invoices', '--skip-delete' );
 
 		const scan = JSON.parse( wp( 'eval', SCAN ) ) as Scan;
-		expect( ours( scan.options ) ).toEqual( [] );
+		expect( ours( scan.options ).filter( ( name ) => ! KEPT_OPTIONS.includes( name ) ) ).toEqual( [] );
+		expect( scan.options ).toContain( 'perfpdf_high_water' );
 		expect( ours( scan.usermeta ) ).toEqual( [] );
 		expect( ours( scan.meta ).filter( ( key ) => ! KEPT_META.includes( key ) ) ).toEqual( [] );
 		expect( scan.meta ).toContain( '_perfpdf_invoice' );

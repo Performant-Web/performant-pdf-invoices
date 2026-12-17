@@ -1,7 +1,7 @@
 <?php
 /**
- * Uninstall (SPEC §10, STANDARDS §5.3): removes the settings, the schema version, the sequence table, our
- * transients, `_perfpdf_failure` and our scheduled actions on every site. Keeps the `_perfpdf_invoice` and
+ * Uninstall (SPEC §10, STANDARDS §5.3): removes the settings, the schema version, the recent print times, the
+ * sequence table, our transients, `_perfpdf_failure` and our scheduled actions on every site. Keeps the `_perfpdf_invoice` and
  * `_perfpdf_packing_slip` order meta (accounting records; Sequence::install() continues the numbering from them
  * after a reinstall), and the stored PDFs unless the store ticked "Delete stored PDF files when the plugin is
  * deleted". Also keeps one option, `perfpdf_high_water`: the highest number each sequence issued, so a number of
@@ -62,6 +62,7 @@ $perfpdf_clean_site = static function () use ( $perfpdf_delete_everything, $perf
 
 	delete_option( 'perfpdf_settings' );
 	delete_option( 'perfpdf_db_version' );
+	delete_option( 'perfpdf_print_times' ); // PrintTimes::OPTION.
 
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- uninstall: one-off cleanup of our own rows and table.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}perfpdf_sequences" );
