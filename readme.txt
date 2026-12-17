@@ -106,7 +106,7 @@ The PDF engine needs PHP's mbstring and dom extensions, and the Checks on the St
 
 = What does deleting the plugin remove? =
 
-Its settings, its numbering table, its temporary data and its scheduled tasks. Issued invoices stay on their orders, so if you install the plugin again the numbering continues where it stopped and no number is used twice. The stored PDF files stay too, unless you tick "Delete stored PDF files when the plugin is deleted" in the settings first. Invoices are accounting records: keep a copy before you tick it.
+Its settings, its numbering table, its temporary data and its scheduled tasks. Issued invoices stay on their orders, so if you install the plugin again the numbering continues where it stopped and no number is used twice. It also keeps the highest number each numbering sequence ever issued, even when that invoice's order was deleted, so a number is not used again after a reinstall; ticking the setting below deletes that too, and then numbering starts again from the invoices that remain. The stored PDF files stay too, unless you tick "Delete stored PDF files when the plugin is deleted" in the settings first. Invoices are accounting records: keep a copy before you tick it.
 
 = For developers: how do I change the invoice or packing slip template? =
 
@@ -181,6 +181,7 @@ Performant PDF Invoices stores the records below on your site and sends nothing 
 
 = 0.1.0 =
 * In development.
+* Uninstall keeps the highest invoice number each sequence ever issued (one option per site), so a deleted order's number is not issued again after a reinstall.
 * Paper size setting: automatic (the store's country, as before), A4 or Letter. Invoices already kept as files keep their paper.
 * Automatic invoices add a private order note, "PDF invoice <number> issued.", once, as the manual "Create PDF invoice" action does.
 * Background PDFs: when this site's recent invoices took more than 300 ms to make (the median of the last five), the invoice of an order being placed is made in the background and follows in a separate email, so checkout stays fast. It switches back by itself when prints get faster. Copy diagnostics and Site Health show "Background PDFs" and the recent print median.
