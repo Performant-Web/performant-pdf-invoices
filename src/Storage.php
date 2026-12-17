@@ -83,15 +83,15 @@ final class Storage {
 	}
 
 	/**
-	 * The paper a document prints on: Letter in the US, Canada, Mexico and the Philippines, A4 elsewhere, through
-	 * perfpdf_paper_size. A print property, not part of the snapshot.
+	 * The paper a document prints on: the Paper size setting, or with `auto` the store's country (see
+	 * automatic_paper()), through perfpdf_paper_size. A print property, not part of the snapshot.
 	 *
 	 * @param array<string, mixed> $data The document data.
 	 * @return string A4 or letter.
 	 */
 	public static function paper( array $data ): string {
-		$country = WC()->countries->get_base_country();
-		$paper   = in_array( $country, self::LETTER_COUNTRIES, true ) ? 'letter' : 'A4';
+		$chosen = Settings::get()['paper'];
+		$paper  = in_array( $chosen, array( 'A4', 'letter' ), true ) ? (string) $chosen : self::automatic_paper();
 
 		/**
 		 * Filters the paper a document is printed on.
@@ -100,6 +100,15 @@ final class Storage {
 		 * @param array<string, mixed> $data  The document data.
 		 */
 		return (string) apply_filters( 'perfpdf_paper_size', $paper, $data );
+	}
+
+	/**
+	 * The paper `auto` resolves to: Letter in the US, Canada, Mexico and the Philippines, A4 elsewhere.
+	 *
+	 * @return string A4 or letter.
+	 */
+	public static function automatic_paper(): string {
+		return in_array( WC()->countries->get_base_country(), self::LETTER_COUNTRIES, true ) ? 'letter' : 'A4';
 	}
 
 	/**
