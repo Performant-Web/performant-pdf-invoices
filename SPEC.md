@@ -4,7 +4,7 @@
 | --- | --- |
 | Slug | `performant-pdf-invoices` |
 | Status | approved (Mike, 12-12, factory#343, with his delta comment) |
-| Last updated | 2026-12-12 |
+| Last updated | 2026-12-16 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (as cm; factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-pdf-invoices.md`; data in Performant-Web/plugin-scout |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -25,6 +25,27 @@ WooCommerce stores that must send a proper invoice with every order (most of the
 ## 4. Competitors and our angle
 The leader (PDF Invoices & Packing Slips, 300k+, 5.0★) is excellent and well maintained; this is not a broken incumbent. The market is large (471k+ installs across 23 plugins) and the paid gate is proven (every competitor sells credit notes, bulk actions and B2B fields). **Our angle:** a free tier that is complete for a normal store (invoice + packing slip, attached to the right emails, sequential numbering, symbol currency, Unicode fonts), **immutability and template stability as promises**, and B2B as the Pro gate.
 
+### Parity with the closest competitor's free version
+
+Read from its wordpress.org page on 2026-12-16 (the description only; the plugin was not installed). **v0.1** rows must each be covered by an issue; **later** rows are not built before the first release; **decide** rows are Mike's (design-guidance 1 and 2: parity where people expect it, and a free version more generous than theirs). Mike's answers are from the planning chat, 2026-12-16 19:09 Toronto (factory#486).
+
+Against **PDF Invoices & Packing Slips for WooCommerce**, free:
+
+| Their free version | Ours | Where |
+| --- | --- | --- |
+| PDF invoice and packing slip, downloadable from the order screen | built | F1 |
+| Invoice attached to chosen WooCommerce emails | built | F1 |
+| Bulk invoices and packing slips from the orders list | built | F4 |
+| Sequential invoice numbers | built, and gap-free | F2 |
+| One basic template, customisable with HTML and CSS | built | F3 |
+| Letter or A4, the store's choice | built from the store's country; v0.1 adds the choice to the settings (automatic, A4, Letter) | F3, §7 `Storage::paper()` |
+| Logo, shop data, footer | built | F3 |
+| Customers download invoices from My Account | built | F1 |
+| E-invoices: UBL 2.1, CII, Factur-X, ZUGFeRD, as an XML invoice or attachment | later: UBL 2.1 and Factur-X/ZUGFeRD, free (Mike, 12-16) | F8 |
+| E-invoice in the Peppol BIS 3.0 profile | later, with F8 (it is a set of rules on UBL 2.1); sending over the Peppol network never in free (they charge for it too) | F8 |
+| Arabic and right-to-left, Chinese, Japanese and Korean (separate free add-ons) | built in: ahead | F6 |
+| Tax summary table (a separate free add-on) | later | from requests |
+
 ## 5. Must never
 1. Change an issued invoice. Issued PDFs are immutable; corrections are credit notes (Pro) or a new document, never an edit.
 2. Block or delay an order email because a PDF failed. Send the email, log the failure, show it on the status screen, retry on the next cron tick.
@@ -42,6 +63,9 @@ The leader (PDF Invoices & Packing Slips, 300k+, 5.0★) is excellent and well m
 - **F4 Bulk:** print or download selected orders' invoices and packing slips from the orders list, HPOS included.
 - **F5 Status screen:** every generated document, failures with cause and a Retry button, font coverage check, a test PDF button (SPEC §9 admin UI kit).
 - **F6 Fonts:** bundled Unicode font set; per-language fallback; RTL layout for Arabic/Hebrew locales.
+
+**After v0.1, free** (Mike, 2026-12-16 19:09 Toronto, factory#486):
+- **F8 E-invoices:** the issued invoice as structured data: UBL 2.1 as an XML file, and Factur-X/ZUGFeRD as the same PDF with the CII XML embedded. Built from the issue-time record, so it can never disagree with the printed invoice, and immutable like it (Must never 1). Validated in tests against each format's published rules. No claim of legal compliance for a country (§10). Nothing is sent anywhere: Peppol network delivery stays out of the free plugin.
 
 **Pro (later, candidates):** gated on obvious business value for large stores with real sales, things a small store wouldn't miss (design-guidance #3): credit notes on refunds (linked to the original invoice), customer statements, B2B fields (PO number via the checkout fields API, payment terms, due date), bulk and scheduled exports, accounting handoffs, multi-store, custom branding and templates, proforma invoices, cloud storage, per-country numbering rules. Monetisation ideas beyond the usual gate belong in the Pro repo's plan.
 
@@ -96,3 +120,4 @@ The leader (PDF Invoices & Packing Slips, 300k+, 5.0★) is excellent and well m
    - **Styling:** basic styling free (logo, colours, footer text, a clean default template); Pro adds custom branding and templates. The engine stays Dompdf unless (a) or (b) fails in testing; then mPDF.
 4. **Statuses:** invoices on processing and completed; packing slips on processing; configurable.
 5. **Storage, a setting (F7):** default keeps the issued PDF file (the immutable artefact). Alternative: keep no files; store an issue-time snapshot of the order data and regenerate on demand from the snapshot (never from live order data), so immutability holds either way. Same convention as the leader; no reinvention.
+6. **Free and Pro, re-checked against the leader** (Mike, 2026-12-16 19:09 Toronto, factory#486): e-invoices (UBL 2.1 and Factur-X/ZUGFeRD) are free, built after v0.1 (F8). Peppol network delivery stays out.
