@@ -260,7 +260,9 @@ check_e2e() {
 		runuser -u www-data -- env HOME=/tmp/perfcron-e2e WP_ARTIFACTS_PATH=/tmp/perfcron-e2e \
 			WP_BASE_URL=\"\$(runuser -u www-data -- wp option get home)\" PERFPDF_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
 			node_modules/.bin/playwright test --reporter=list ${CI:+--retries=1} ${E2E_OPTIONS:-} $specs"
-	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g')"
+	# || true: a run that ends before any test (global setup failed) has no counts,
+	# and under pipefail the empty grep ended bin/check here with no summary (#185).
+	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g' || true)"
 	e2e_ci_details
 	if [ "$STATUS" = 0 ]; then
 		report PASS Playwright "$what: ${counts:-done}" "$SECS"
