@@ -135,7 +135,9 @@ test.describe( 'Conflict suite: the common plugins active alongside ours', () =>
 			method: 'POST',
 			path: '/wc/v3/orders',
 			data: {
-				status: 'processing',
+				// On hold: not an invoice status by default, so the invoice is not issued automatically (#148) and
+				// "Create PDF invoice" is still offered.
+				status: 'on-hold',
 				billing: { first_name: 'Connie', last_name: 'Conflict', country: 'DE', email: 'connie@example.com' },
 				line_items: [ { product_id: product, quantity: 1 } ],
 			},

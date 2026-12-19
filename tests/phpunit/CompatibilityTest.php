@@ -50,6 +50,48 @@ class CompatibilityTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WooCommerce reads the declarations in admin, AJAX, cron, WP-CLI and REST requests. On a front-end page load it
+	 * never does, and from 11.4 a declaration costs a query there (the wc_installing transient), so none is made
+	 * (SPEC §8, +0 queries). The web server's SAPI is passed in: these tests run under the CLI, which always declares.
+	 */
+	public function test_compatibility_is_declared_where_woocommerce_reads_it_and_not_on_a_page_load() {
+		// Kept as it was, to be put back after the test; never used as input.
+		$uri = $_SERVER['REQUEST_URI'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		try {
+			set_current_screen( 'front' );
+			$_SERVER['REQUEST_URI'] = '/';
+			$this->assertFalse( Plugin::declares_compatibility( 'fpm-fcgi' ), 'a front-end page load' );
+
+			$_SERVER['REQUEST_URI'] = '/wp-json/wc/v3/orders';
+			$this->assertTrue( Plugin::declares_compatibility( 'fpm-fcgi' ), 'a REST request' );
+
+			$_SERVER['REQUEST_URI'] = '/';
+			add_filter( 'wp_doing_cron', '__return_true' );
+			$this->assertTrue( Plugin::declares_compatibility( 'fpm-fcgi' ), 'a cron request' );
+			remove_filter( 'wp_doing_cron', '__return_true' );
+
+			add_filter( 'wp_doing_ajax', '__return_true' );
+			$this->assertTrue( Plugin::declares_compatibility( 'fpm-fcgi' ), 'an AJAX request' );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+
+			set_current_screen( 'edit-post' );
+			$this->assertTrue( Plugin::declares_compatibility( 'fpm-fcgi' ), 'an admin request' );
+
+			set_current_screen( 'front' );
+			$this->assertTrue( Plugin::declares_compatibility( 'cli' ), 'WP-CLI, or any PHP run from the command line' );
+		} finally {
+			remove_filter( 'wp_doing_cron', '__return_true' );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			set_current_screen( 'front' );
+			if ( null === $uri ) {
+				unset( $_SERVER['REQUEST_URI'] );
+			} else {
+				$_SERVER['REQUEST_URI'] = $uri;
+			}
+		}
+	}
+
+	/**
 	 * Without WooCommerce (or below the floor) the plugin doesn't boot, and the notice is its only hook.
 	 *
 	 * @testWith [null]

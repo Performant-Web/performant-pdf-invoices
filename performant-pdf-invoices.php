@@ -44,18 +44,9 @@ register_activation_hook( __FILE__, array( Performant\PdfInvoices\Plugin::class,
 add_action( 'wp_initialize_site', array( Performant\PdfInvoices\Plugin::class, 'initialize_site' ), 11 );
 register_deactivation_hook( __FILE__, array( Performant\PdfInvoices\Plugin::class, 'deactivate' ) );
 
-// WooCommerce reads these before it initialises, so they can't wait for Plugin::boot(). We add nothing to
-// checkout (SPEC Must never 6), so block checkout is compatible by construction; order data goes through the
-// CRUD API, so HPOS is too.
-add_action(
-	'before_woocommerce_init',
-	function () {
-		if ( class_exists( '\\Automattic\\WooCommerce\\Utilities\\FeaturesUtil' ) ) {
-			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERFPDF_FILE, true );
-			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', PERFPDF_FILE, true );
-		}
-	}
-);
+// HPOS and block checkout compatibility. WooCommerce reads these before it initialises, so they can't wait for
+// Plugin::boot(); Plugin.php is loaded on every request already.
+add_action( 'before_woocommerce_init', array( Performant\PdfInvoices\Plugin::class, 'declare_compatibility' ) );
 
 // Boots only when WooCommerce is active at the minimum version; WC_VERSION is defined by plugins_loaded.
 add_action( 'plugins_loaded', array( Performant\PdfInvoices\Requirements::class, 'boot' ) );

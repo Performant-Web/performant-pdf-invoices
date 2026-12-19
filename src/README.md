@@ -11,7 +11,7 @@ is in [`Diagnostics/`](Diagnostics/README.md).
 
 | Class | What it does | Hooks or public methods | Tests |
 | --- | --- | --- | --- |
-| `Plugin` | Boots the plugin, creates the sequence table on activation and upgrade | `boot()`, `activate()`, `initialize_site()`, `maybe_upgrade()`, `settings_autoload()` (`wp_default_autoload_value`) | `PluginLoadsTest`, `MultisiteActivationTest`, `CompatibilityTest`; e2e `smoke` |
+| `Plugin` | Boots the plugin, creates the sequence table on activation and upgrade, declares WooCommerce compatibility | `boot()`, `activate()`, `initialize_site()`, `maybe_upgrade()`, `settings_autoload()` (`wp_default_autoload_value`), `declare_compatibility()` (`before_woocommerce_init`; not on a front-end page load, `declares_compatibility()`) | `PluginLoadsTest`, `MultisiteActivationTest`, `CompatibilityTest`; e2e `smoke`, `org/frontend-zero` |
 | `Requirements` | Checks PHP, WordPress and WooCommerce versions before booting; else an admin notice | `are_met()`, `woocommerce_is_met()`, `boot()`, `boot_if_met()`, `render_notice()` (`admin_notices`) | `RequirementsTest`, `CompatibilityTest` |
 | `Autoloader` | Loads `Performant\PdfInvoices` classes from `src/` | `register()` | every test (loaded by the bootstrap); e2e `org/frontend-zero` |
 | `Settings` | Every choice in the `perfpdf_settings` option, never autoloaded | `defaults()`, `get()`, `shop()`, `sanitize()`, `statuses()` | `SettingsTest`, `SettingsScreenTest`; e2e `settings` |
