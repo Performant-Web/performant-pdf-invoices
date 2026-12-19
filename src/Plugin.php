@@ -115,6 +115,35 @@ final class Plugin {
 	}
 
 	/**
+	 * Declare the WooCommerce features we're compatible with, on before_woocommerce_init. We add nothing to checkout
+	 * (SPEC Must never 6), so block checkout is compatible by construction; order data goes through the CRUD API, so
+	 * HPOS is too.
+	 */
+	public static function declare_compatibility(): void {
+		if ( ! self::declares_compatibility() || ! class_exists( '\\Automattic\\WooCommerce\\Utilities\\FeaturesUtil' ) ) {
+			return;
+		}
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERFPDF_FILE, true );
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', PERFPDF_FILE, true );
+	}
+
+	/**
+	 * Whether this request declares them. WooCommerce reads the declarations in admin (Features settings, the Plugins
+	 * screen, the block editor), AJAX, cron (its tracker), WP-CLI (`wc hpos`) and REST requests; on a front-end page
+	 * load it reads them only to list declared-incompatible plugins to an admin, and we're never one. From WooCommerce
+	 * 11.4 a declaration there builds its feature list, a query for the wc_installing transient (SPEC §8, +0 queries).
+	 * REST_REQUEST isn't defined this early, so WooCommerce's own check of the URL tells a REST request.
+	 *
+	 * @param string $sapi PHP's server API, PHP_SAPI: anything run from the command line declares.
+	 */
+	public static function declares_compatibility( string $sapi = PHP_SAPI ): bool {
+		if ( 'cli' === $sapi || is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+			return true;
+		}
+		return function_exists( 'WC' ) && WC()->is_rest_api_request();
+	}
+
+	/**
 	 * Sites per get_sites() call when a network activation installs on every site (STANDARDS N8).
 	 */
 	private const SITE_BATCH = 100;

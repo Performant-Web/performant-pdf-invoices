@@ -96,6 +96,7 @@ Against **PDF Invoices & Packing Slips for WooCommerce**, free:
 
 ## 9. Compatibility and tests
 - WordPress oldest-supported/most-common/newest; WooCommerce current and one back; HPOS on and off; block checkout and classic checkout.
+- HPOS (`custom_order_tables`) and block checkout (`cart_checkout_blocks`) compatibility is declared on `before_woocommerce_init` (`Plugin::declare_compatibility()`) in admin, AJAX, cron, command-line and REST requests, where WooCommerce reads it, and not on a front-end page load: from WooCommerce 11.4 a declaration there costs a query (§8, +0 queries), and WooCommerce reads it there only to list declared-incompatible plugins to an admin.
 - PHPUnit: numbering under concurrency (parallel requests), immutability (regenerating an issued invoice is refused), email attachment on each status, failure path (engine throws → email still sent, failure logged).
 - Playwright: order → invoice attached; bulk print; template override from a theme; RTL order renders right-to-left; the org pain suite reproduces P1–P3.
 - Visual regression on a fixed set of orders' PDFs (rendered to images) on every PR (Must never 3).

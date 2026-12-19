@@ -202,6 +202,8 @@ namespace {
 		public $countries;
 		/** @return WC_Emails */
 		public function mailer() {}
+		/** @return bool */
+		public function is_rest_api_request() {}
 	}
 
 	/** @return WooCommerce */
