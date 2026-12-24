@@ -197,18 +197,33 @@ class BulkActionsTest extends WP_UnitTestCase {
 	}
 
 	public function test_registering_the_actions_and_the_notice_loads_no_pdf_code() {
-		update_user_meta( self::$users['shop_manager'], BulkActions::NOTICE, 'Saved for the list.' );
-		set_current_screen( 'edit-shop_order' );
+		// Fresh process: earlier tests in this run may already have loaded vendor-prefixed/ (SPEC Must never 6).
+		$out = $this->worker();
 
-		$files = get_included_files();
-		( new BulkActions() )->register();
-		apply_filters( 'bulk_actions-edit-shop_order', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- core's hook.
-		ob_start();
-		do_action( 'admin_notices' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's hook.
-		$this->assertStringContainsString( 'Saved for the list.', ob_get_clean() );
+		$this->assertStringContainsString( 'NOTICE Saved for the list.', $out );
+		$this->assertStringContainsString( "VENDOR no\n", $out );
+	}
 
-		$loaded = array_filter( array_diff( get_included_files(), $files ), static fn( $file ) => str_contains( $file, '/vendor-prefixed/' ) );
-		$this->assertSame( array(), array_values( $loaded ) );
+	/**
+	 * Register the actions and render the notice in a fresh PHP process.
+	 *
+	 * @return string The worker's output.
+	 */
+	private function worker(): string {
+		global $wpdb;
+		$config = ( getenv( 'WP_TESTS_DIR' ) ? getenv( 'WP_TESTS_DIR' ) : '/wordpress-phpunit' ) . '/wp-tests-config.php';
+		$cmd    = array( PHP_BINARY, __DIR__ . '/fixtures/bulk-actions-worker.php', $config, $wpdb->prefix );
+		$pipes  = array();
+		$io     = array(
+			1 => array( 'pipe', 'w' ),
+			2 => array( 'pipe', 'w' ),
+		);
+		$proc   = proc_open( $cmd, $io, $pipes ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- a clean process is the point.
+		$this->assertIsResource( $proc );
+		$out = (string) stream_get_contents( $pipes[1] );
+		$err = (string) stream_get_contents( $pipes[2] );
+		$this->assertSame( 0, proc_close( $proc ), $err . $out );
+		return $out . $err;
 	}
 
 	/**
