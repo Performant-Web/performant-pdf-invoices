@@ -37,6 +37,8 @@ is in [`Diagnostics/`](Diagnostics/README.md).
 | `Sample` | The fixed document behind "Print a test PDF"; takes no number | `document()` | `SampleTest`; e2e `status-test-pdf` |
 | `Fonts` | Which scripts the bundled fonts cover, for the Status tab | `files()`, `labels()`, `coverage()` | `FontsTest` |
 | `Rtl` | Right-to-left text before Dompdf: Arabic letters joined, Hebrew and Arabic runs put in visual order | `html()`, `line()`, `shape()` | `RtlTest`; e2e `rtl` |
+| `Rtl\Shaping` | Arabic letters in their joined presentation forms, lam-alef as one ligature (used by `Rtl`) | `shape()` | `RtlTest` |
+| `Rtl\Order` | One line of text in visual order: right-to-left runs, numbers, neutrals and mirrored brackets (used by `Rtl`) | `line()`, `has_rtl_letters()` | `RtlTest`; e2e `rtl` |
 | `Checks` | What stops or degrades PDF invoices, each `pass`, `warn` or `fail` | `run()`, `problems()`, `php_extensions()` | `ChecksTest`; e2e `status` |
 | `Diagnostics` | The plugin's Copy diagnostics block and its Site Health sections | `text()`, `sections()` | `DiagnosticsTest`; e2e `support` |
 
