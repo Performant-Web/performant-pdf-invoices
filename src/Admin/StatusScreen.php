@@ -131,15 +131,25 @@ final class StatusScreen {
 				? __( 'Covered', 'performant-pdf-invoices' )
 				/* translators: 1: characters the fonts lack, 2: characters in the sample. */
 				: sprintf( __( 'Missing %1$d of %2$d characters', 'performant-pdf-invoices' ), $row['missing'], $row['total'] );
+
+			// The browser may lack CJK fonts and show boxes, so name the characters by code point too.
+			$sample = $row['sample'];
+			if ( in_array( $script, array( 'chinese', 'japanese', 'korean' ), true ) ) {
+				$points  = array_map(
+					static fn( int $point ): string => sprintf( 'U+%04X', $point ),
+					array_values( (array) unpack( 'N*', mb_convert_encoding( $sample, 'UTF-32BE', 'UTF-8' ) ) )
+				);
+				$sample .= ' (' . implode( ' ', $points ) . ')';
+			}
 			printf(
 				'<tr><th scope="row">%s</th><td>%s</td><td>%s</td></tr>',
 				esc_html( $label ),
-				esc_html( $row['sample'] ),
+				esc_html( $sample ),
 				esc_html( $result )
 			);
 		}
 		echo '</tbody></table>';
-		echo '<p class="description">' . esc_html__( 'Covered means the fonts have the characters. Right-to-left layout and joined Arabic letters are checked in the test PDF.', 'performant-pdf-invoices' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Covered means the PDF fonts have these characters; your browser may show some as boxes, which does not affect the PDF. Right-to-left layout and joined Arabic letters are checked in the test PDF.', 'performant-pdf-invoices' ) . '</p>';
 	}
 
 	/**

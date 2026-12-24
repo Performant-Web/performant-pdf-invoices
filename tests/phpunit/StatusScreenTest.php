@@ -436,7 +436,8 @@ class StatusScreenTest extends WP_UnitTestCase {
 		foreach ( array( 'Latin', 'Greek', 'Cyrillic', 'Hebrew', 'Arabic', 'Chinese', 'Japanese', 'Korean' ) as $script ) {
 			$this->assertMatchesRegularExpression( '#<tr><th scope="row">' . $script . '</th><td>[^<]+</td><td>(Covered|Missing \d+ of \d+ characters)</td></tr>#', $table[0] );
 		}
-		$this->assertStringContainsString( 'Covered means the fonts have the characters.', $html );
+		$this->assertStringContainsString( '北京 (U+5317 U+4EAC)', $html );
+		$this->assertStringContainsString( 'Covered means the PDF fonts have these characters', $html );
 	}
 
 	public function test_a_check_that_does_not_pass_points_to_copy_diagnostics() {
