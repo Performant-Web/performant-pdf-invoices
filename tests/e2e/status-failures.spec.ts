@@ -91,6 +91,17 @@ test.describe( 'Status tab: failed PDFs', () => {
 		expect( await seriousViolations( page ) ).toEqual( [] );
 		await page.locator( '.wrap' ).screenshot( { path: test.info().outputPath( 'status-failures-after-retry.png' ) } );
 
+		// The section with nothing to retry: only this spec saves a failure on the tests site (#160).
+		const heading = page.getByRole( 'heading', { name: 'Failures', exact: true } );
+		const empty = page.getByText( 'No failed PDFs.', { exact: true } );
+		await expect( empty ).toBeVisible();
+		const top = ( await heading.boundingBox() )!;
+		const bottom = ( await empty.boundingBox() )!;
+		await page.screenshot( {
+			path: test.info().outputPath( 'status-failures-empty.png' ),
+			clip: { x: top.x, y: top.y, width: Math.max( top.width, bottom.width ), height: bottom.y + bottom.height - top.y },
+		} );
+
 		// A reload shows no stale notice.
 		await page.reload();
 		await expect( page.locator( '.notice-success' ) ).toHaveCount( 0 );
