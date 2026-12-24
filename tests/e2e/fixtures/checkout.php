@@ -1,12 +1,13 @@
 <?php
 /**
  * Test-only content for tests/e2e/checkout.spec.ts (performant-pdf-invoices#35), run with
- * `wp eval-file … setup|teardown|classic|block`.
+ * `wp eval-file … setup|teardown|classic|block|bacs|cod`.
  *
  * Setup makes a customer with a billing address, a virtual product, a page with the classic [woocommerce_checkout]
  * shortcode, and enables the bank transfer gateway (an offline one: the order waits on hold). It prints JSON: the
  * product's add-to-cart URL, the cart and the two checkout pages, and the customer's logged-in cookie.
  * `classic` and `block` make that page or WooCommerce's own (block) checkout page the store's checkout page.
+ * `bacs` and `cod` make bank transfer or Cash on delivery the only enabled gateway (COD leaves the order Processing).
  * Teardown removes what setup made and puts every option it changed back.
  *
  * @package Performant\PdfInvoices
@@ -16,7 +17,7 @@
 
 $perfpdf_made    = 'perfpdf_e2e_checkout';
 $perfpdf_mode    = $args[0] ?? '';
-$perfpdf_options = array( 'woocommerce_coming_soon', 'woocommerce_bacs_settings', 'woocommerce_checkout_page_id' );
+$perfpdf_options = array( 'woocommerce_coming_soon', 'woocommerce_bacs_settings', 'woocommerce_cod_settings', 'woocommerce_checkout_page_id' );
 $perfpdf_state   = get_option( $perfpdf_made );
 
 if ( 'classic' === $perfpdf_mode || 'block' === $perfpdf_mode ) {
@@ -25,6 +26,18 @@ if ( 'classic' === $perfpdf_mode || 'block' === $perfpdf_mode ) {
 	}
 	$perfpdf_page = 'classic' === $perfpdf_mode ? $perfpdf_state['page'] : $perfpdf_state['options']['woocommerce_checkout_page_id'];
 	update_option( 'woocommerce_checkout_page_id', (int) $perfpdf_page );
+	return;
+}
+
+if ( 'bacs' === $perfpdf_mode || 'cod' === $perfpdf_mode ) {
+	if ( ! is_array( $perfpdf_state ) ) {
+		WP_CLI::error( 'Run setup first.' );
+	}
+	// Only the chosen gateway is enabled, so the checkout selects it without the customer choosing.
+	foreach ( array( 'bacs', 'cod' ) as $perfpdf_gateway ) {
+		$perfpdf_option = "woocommerce_{$perfpdf_gateway}_settings";
+		update_option( $perfpdf_option, array( 'enabled' => $perfpdf_gateway === $perfpdf_mode ? 'yes' : 'no' ) + (array) get_option( $perfpdf_option, array() ) );
+	}
 	return;
 }
 
