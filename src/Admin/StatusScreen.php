@@ -101,7 +101,7 @@ final class StatusScreen {
 	 * @param callable(\WC_Order): void $row     Prints one row.
 	 */
 	public static function table( string $name, string $caption, array $columns, array $orders, callable $row ): void {
-		printf( '<table class="wp-list-table widefat fixed striped %s"><caption>%s</caption><thead><tr>', esc_attr( $name ), esc_html( $caption ) );
+		printf( '<table class="widefat striped %s"><caption class="screen-reader-text">%s</caption><thead><tr>', esc_attr( $name ), esc_html( $caption ) );
 		foreach ( $columns as $column ) {
 			echo '<th scope="col">' . esc_html( $column ) . '</th>';
 		}

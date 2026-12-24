@@ -75,8 +75,8 @@ class StatusScreenTest extends WP_UnitTestCase {
 
 		$html = $this->render();
 
-		$this->assertStringContainsString( '<caption>Issued invoices</caption>', $html );
-		$this->assertSame( 1, preg_match( '#<table class="wp-list-table[^"]*perfpdf-status">.*?</table>#s', $html, $list ) );
+		$this->assertStringContainsString( '<caption class="screen-reader-text">Issued invoices</caption>', $html );
+		$this->assertSame( 1, preg_match( '#<table class="widefat[^"]*perfpdf-status">.*?</table>#s', $html, $list ) );
 		$this->assertSame( 5, substr_count( $list[0], '<th scope="col">' ) );
 		$rows = $this->rows( $html );
 		$this->assertCount( 3, $rows );
@@ -169,7 +169,7 @@ class StatusScreenTest extends WP_UnitTestCase {
 
 		$html = $this->render();
 		$this->assertStringContainsString( '<h2>Packing slips</h2>', $html );
-		$this->assertStringContainsString( '<caption>Packing slips</caption>', $html );
+		$this->assertStringContainsString( '<caption class="screen-reader-text">Packing slips</caption>', $html );
 		$slips = $this->table( $html, 'perfpdf-packing-slips' );
 		$this->assertSame( 4, substr_count( $slips, '<th scope="col">' ) );
 		$rows = $this->rows( $slips );
@@ -514,7 +514,7 @@ class StatusScreenTest extends WP_UnitTestCase {
 	 * @param string $name perfpdf-status (invoices) or perfpdf-packing-slips.
 	 */
 	private function table( string $html, string $name ): string {
-		$this->assertSame( 1, preg_match( '#<table class="wp-list-table[^"]*' . $name . '">.*?</table>#s', $html, $table ), "No {$name} table." );
+		$this->assertSame( 1, preg_match( '#<table class="widefat[^"]*' . $name . '">.*?</table>#s', $html, $table ), "No {$name} table." );
 		return $table[0];
 	}
 
