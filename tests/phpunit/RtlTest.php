@@ -9,11 +9,13 @@ namespace Performant\PdfInvoices\Tests;
 
 use Performant\PdfInvoices\Pdf;
 use Performant\PdfInvoices\Rtl;
+use Performant\PdfInvoices\Rtl\Order;
+use Performant\PdfInvoices\Rtl\Shaping;
 use Performant\PdfInvoices\Template;
 use WP_UnitTestCase;
 
 /**
- * Covers src/Rtl.php, and the Hebrew and Arabic fixtures printed through it.
+ * Covers src/Rtl.php with its src/Rtl/Order.php and src/Rtl/Shaping.php, and the Hebrew and Arabic fixtures printed through it.
  */
 class RtlTest extends WP_UnitTestCase {
 
@@ -94,28 +96,28 @@ class RtlTest extends WP_UnitTestCase {
 	}
 
 	public function test_hebrew_is_drawn_right_to_left() {
-		$this->assertSame( 'םולש', Rtl::line( 'שלום', true ) );
+		$this->assertSame( 'םולש', Order::line( 'שלום', true ) );
 	}
 
 	public function test_numbers_and_skus_stay_left_to_right() {
-		$this->assertSame( 'MOKA-3 ₪ 89.00 תוסוכ', Rtl::line( 'כוסות 89.00 ₪ MOKA-3', true ) );
+		$this->assertSame( 'MOKA-3 ₪ 89.00 תוסוכ', Order::line( 'כוסות 89.00 ₪ MOKA-3', true ) );
 	}
 
 	public function test_a_hebrew_run_in_left_to_right_text_is_reversed_in_place() {
-		$this->assertSame( 'Order 123 םולש', Rtl::line( 'Order שלום 123', false ) );
+		$this->assertSame( 'Order 123 םולש', Order::line( 'Order שלום 123', false ) );
 	}
 
 	public function test_brackets_are_mirrored_in_right_to_left_text() {
-		$this->assertSame( '(םולש)', Rtl::line( '(שלום)', true ) );
+		$this->assertSame( '(םולש)', Order::line( '(שלום)', true ) );
 	}
 
 	public function test_arabic_letters_are_joined() {
 		// Each letter in the form its neighbours give it: isolated, initial, medial, final, initial, final, isolated.
-		$this->assertSame( "\u{FE8D}\u{FEDF}\u{FED8}\u{FE8E}\u{FEEB}\u{FEAE}\u{FE93}", Rtl::shape( 'القاهرة' ) );
+		$this->assertSame( "\u{FE8D}\u{FEDF}\u{FED8}\u{FE8E}\u{FEEB}\u{FEAE}\u{FE93}", Shaping::shape( 'القاهرة' ) );
 	}
 
 	public function test_lam_alef_becomes_one_ligature() {
-		$this->assertSame( "\u{FEFB} \u{FEB3}\u{FEFC}\u{FEE1}", Rtl::shape( 'لا سلام' ) );
+		$this->assertSame( "\u{FEFB} \u{FEB3}\u{FEFC}\u{FEE1}", Shaping::shape( 'لا سلام' ) );
 	}
 
 	public function test_html_outside_right_to_left_text_is_unchanged() {
