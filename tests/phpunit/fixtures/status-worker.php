@@ -4,7 +4,9 @@
  * Settings tab, or with `slips` the packing slip list alone, or with `failures` the Failures section alone) and prints `ROWS <n>` and `VENDOR <yes|no>` (whether vendor-prefixed/autoload.php was loaded),
  * so no other test's loading counts.
  *
- * Usage: php status-worker.php <wp-tests-config.php> <table prefix> [status|settings|slips|failures]
+ * With `queue-absent` the worker loads no WooCommerce, so the Status queue section runs without Action Scheduler (#166).
+ *
+ * Usage: php status-worker.php <wp-tests-config.php> <table prefix> [status|settings|slips|failures|queue-absent]
  *
  * @package Performant\PdfInvoices
  */
@@ -29,10 +31,13 @@ $_SERVER['SERVER_PROTOCOL'] = 'HTTP/1.1';
 $_SERVER['REQUEST_METHOD']  = 'GET';
 $_SERVER['PHP_SELF']        = '/index.php';
 
-// Load WooCommerce and this plugin as the test bootstrap does: the test database activates no plugin.
+// Load WooCommerce and this plugin as the test bootstrap does: the test database activates no plugin. The
+// queue-absent tab loads no WooCommerce, so Action Scheduler is not there either.
 $wp_filter['muplugins_loaded'][10][] = array(
-	'function'      => static function () {
-		require WP_PLUGIN_DIR . '/woocommerce/woocommerce.php';
+	'function'      => static function () use ( $perfpdf_tab ) {
+		if ( 'queue-absent' !== $perfpdf_tab ) {
+			require WP_PLUGIN_DIR . '/woocommerce/woocommerce.php';
+		}
 		require dirname( __DIR__, 3 ) . '/performant-pdf-invoices.php';
 	},
 	'accepted_args' => 0,
@@ -58,6 +63,9 @@ if ( 'settings' === $perfpdf_tab ) {
 	Performant\PdfInvoices\Admin\StatusFailures::render( 1 );
 } elseif ( 'slips' === $perfpdf_tab ) {
 	( new Performant\PdfInvoices\Admin\StatusScreen() )->packing_slips( 1, 1 );
+} elseif ( 'queue-absent' === $perfpdf_tab ) {
+	Performant\PdfInvoices\Admin\StatusQueue::render();
+	echo "RETURNED\n";
 } else {
 	( new Performant\PdfInvoices\Admin\StatusScreen() )->render( 1 );
 }
@@ -67,3 +75,6 @@ $perfpdf_vendor = in_array( realpath( dirname( __DIR__, 3 ) . '/vendor-prefixed/
 echo 'ROWS ', substr_count( $perfpdf_html, '<tr><td>' ), "\n";
 echo 'FORM ', substr_count( $perfpdf_html, 'action="options.php"' ), "\n";
 echo 'VENDOR ', $perfpdf_vendor ? 'yes' : 'no', "\n";
+if ( 'queue-absent' === $perfpdf_tab ) {
+	echo 'HTML ', wp_json_encode( $perfpdf_html ), "\n";
+}
