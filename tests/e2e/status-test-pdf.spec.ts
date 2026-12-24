@@ -110,7 +110,7 @@ test.describe( 'Status tab: test PDF and fonts', () => {
 		for ( const script of [ 'Latin', 'Greek', 'Cyrillic' ] ) {
 			await expect( table.getByRole( 'row', { name: new RegExp( `^${ script }\\b` ) } ).getByRole( 'cell' ).last() ).toHaveText( 'Covered' );
 		}
-		await expect( page.getByText( 'Covered means the fonts have the characters.' ) ).toBeVisible();
+		await expect( page.getByText( 'Covered means the PDF fonts have these characters' ) ).toBeVisible();
 		expect( await seriousViolations( page ) ).toEqual( [] );
 		await page.context().close();
 	} );
