@@ -133,6 +133,90 @@ class StatusQueueTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( esc_url( $second->get_edit_order_url() ), $html );
 	}
 
+	public function test_prints_no_section_without_action_scheduler_and_returns_in_a_fresh_process() {
+		// Its own process: this one has WooCommerce, and so Action Scheduler, loaded.
+		$out = $this->worker_without_action_scheduler();
+
+		$this->assertStringContainsString( "HTML \"RETURNED\\n\"", $out );
+		$this->assertStringNotContainsString( 'Waiting to be made in the background', $out );
+	}
+
+	public function test_a_failed_queue_read_prints_its_cause_and_the_tab_carries_on() {
+		global $wpdb;
+		$this->order( 'Gina Graf' );
+		$saved = $wpdb;
+		// Every read of the actions table throws, as a broken queue would: Action Scheduler's real query path runs.
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the queue reads through this global; it is put back in finally.
+		$wpdb = new class( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST ) extends \wpdb {
+			public function get_col( ...$args ) {
+				$this->refuse_queue_read( $args );
+				return parent::get_col( ...$args );
+			}
+
+			public function get_results( ...$args ) {
+				$this->refuse_queue_read( $args );
+				return parent::get_results( ...$args );
+			}
+
+			public function get_var( ...$args ) {
+				$this->refuse_queue_read( $args );
+				return parent::get_var( ...$args );
+			}
+
+			public function get_row( ...$args ) {
+				$this->refuse_queue_read( $args );
+				return parent::get_row( ...$args );
+			}
+
+			public function query( ...$args ) {
+				$this->refuse_queue_read( $args );
+				return parent::query( ...$args );
+			}
+
+			private function refuse_queue_read( array $args ): void {
+				if ( is_string( $args[0] ?? null ) && str_contains( $args[0], 'actionscheduler_actions' ) ) {
+					throw new \RuntimeException( 'Simulated queue failure' );
+				}
+			}
+		};
+		try {
+			// The table names (wpdb's public properties) are set on the real instance only, so copy them across.
+			foreach ( get_object_vars( $saved ) as $name => $value ) {
+				$wpdb->$name = $value;
+			}
+			$html = $this->render();
+		} finally {
+			$wpdb = $saved; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restores the global swapped above.
+		}
+
+		$this->assertStringContainsString( '<h2>Waiting to be made in the background</h2>', $html );
+		$this->assertStringContainsString( 'Could not read the background queue: Simulated queue failure.', $html );
+		$this->assertStringNotContainsString( '<table', $html );
+		$this->assertStringNotContainsString( 'Nothing is waiting.', $html );
+	}
+
+	/**
+	 * Render the section in a fresh PHP process that has no WooCommerce, so no Action Scheduler.
+	 *
+	 * @return string The worker's output.
+	 */
+	private function worker_without_action_scheduler(): string {
+		global $wpdb;
+		$config = ( getenv( 'WP_TESTS_DIR' ) ? getenv( 'WP_TESTS_DIR' ) : '/wordpress-phpunit' ) . '/wp-tests-config.php';
+		$cmd    = array( PHP_BINARY, __DIR__ . '/fixtures/status-worker.php', $config, $wpdb->prefix, 'queue-absent' );
+		$pipes  = array();
+		$io     = array(
+			1 => array( 'pipe', 'w' ),
+			2 => array( 'pipe', 'w' ),
+		);
+		$proc   = proc_open( $cmd, $io, $pipes ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- a clean process is the point.
+		$this->assertIsResource( $proc );
+		$out = (string) stream_get_contents( $pipes[1] );
+		$err = (string) stream_get_contents( $pipes[2] );
+		$this->assertSame( 0, proc_close( $proc ), $err . $out );
+		return $out . $err;
+	}
+
 	/**
 	 * The section as the Status tab prints it.
 	 */
