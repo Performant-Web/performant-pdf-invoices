@@ -101,6 +101,7 @@ final class StatusScreen {
 	 * @param callable(\WC_Order): void $row     Prints one row.
 	 */
 	public static function table( string $name, string $caption, array $columns, array $orders, callable $row ): void {
+		self::scroll_start( $caption );
 		printf( '<table class="widefat striped %s"><caption class="screen-reader-text">%s</caption><thead><tr>', esc_attr( $name ), esc_html( $caption ) );
 		foreach ( $columns as $column ) {
 			echo '<th scope="col">' . esc_html( $column ) . '</th>';
@@ -111,7 +112,21 @@ final class StatusScreen {
 				$row( $order );
 			}
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
+	}
+
+	/**
+	 * Opens the box a Status table sits in. Cell content can make a table wider than a phone screen; the box scrolls
+	 * instead of pushing the whole page sideways. It is focusable and named, so a keyboard user can scroll it. The rule
+	 * is inline because this screen loads no stylesheet of its own.
+	 *
+	 * @param string $caption The table's caption, which names the box.
+	 */
+	public static function scroll_start( string $caption ): void {
+		printf(
+			'<div class="perfpdf-table-scroll" role="region" tabindex="0" aria-label="%s" style="overflow-x:auto">',
+			esc_attr( $caption )
+		);
 	}
 
 	/**
