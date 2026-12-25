@@ -132,7 +132,9 @@ final class StatusQueue {
 			__( 'Waiting since', 'performant-pdf-invoices' ),
 			__( 'Late', 'performant-pdf-invoices' ),
 		);
-		echo '<table class="widefat striped perfpdf-queue"><caption class="screen-reader-text">' . esc_html__( 'Waiting to be made in the background', 'performant-pdf-invoices' ) . '</caption><thead><tr>';
+		$caption = __( 'Waiting to be made in the background', 'performant-pdf-invoices' );
+		StatusScreen::scroll_start( $caption );
+		echo '<table class="widefat striped perfpdf-queue"><caption class="screen-reader-text">' . esc_html( $caption ) . '</caption><thead><tr>';
 		foreach ( $columns as $column ) {
 			echo '<th scope="col">' . esc_html( $column ) . '</th>';
 		}
@@ -140,7 +142,7 @@ final class StatusQueue {
 		foreach ( $jobs as $job ) {
 			self::row( $job );
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 	}
 
 	/**

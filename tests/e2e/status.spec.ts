@@ -229,3 +229,55 @@ test.describe( 'Status tab: waiting to be made in the background', () => {
 		}
 	} );
 } );
+
+test.describe( 'Status tables at phone width', () => {
+	const JOB = 'perfpdf_print_invoice';
+	// The caption and the file name for each table's screenshot.
+	const TABLES = [
+		{ caption: 'Issued invoices', slug: 'issued' },
+		{ caption: 'Packing slips', slug: 'packing-slips' },
+		{ caption: 'Waiting to be made in the background', slug: 'queue' },
+	];
+	let orderId = 0;
+
+	test.beforeAll( () => {
+		orderId = orderWithInvoice( {
+			currency: 'EUR',
+			billing: { first_name: 'Maximiliane Erika', last_name: 'Langnachnamefrau-Statusweg', country: 'DE' },
+			lines: [ { name: 'Notebook', total: '12.00' } ],
+		} );
+		wp( 'eval', `Performant\\PdfInvoices\\PackingSlips::create( wc_get_order( ${ orderId } ) );` );
+		// Due eleven minutes ago, so the queue table has a row.
+		wp( 'eval', `as_schedule_single_action( time() - 11 * MINUTE_IN_SECONDS, '${ JOB }', array( ${ orderId } ), 'perfpdf' );` );
+	} );
+
+	test.afterAll( () => {
+		wp( 'eval', `as_unschedule_all_actions( '${ JOB }', null, 'perfpdf' );` );
+		deleteOrders( [ orderId ] );
+	} );
+
+	for ( const width of [ 390, 1280 ] ) {
+		test( `the three tables read at ${ width } px, with a hidden caption each`, async ( { admin, page } ) => {
+			await page.setViewportSize( { width, height: 900 } );
+			await admin.visitAdminPage( 'admin.php', 'page=perfpdf&tab=status' );
+			for ( const { caption, slug } of TABLES ) {
+				const table = page.getByRole( 'table', { name: caption } );
+				await expect( table ).toBeVisible();
+				await expect( table.locator( 'caption' ) ).toHaveClass( /screen-reader-text/ );
+				const box = page.locator( '.perfpdf-table-scroll' ).filter( { has: table } );
+				await expect( box ).toHaveAttribute( 'role', 'region' );
+				await expect( box ).toHaveAttribute( 'aria-label', caption );
+				await expect( box ).toHaveAttribute( 'tabindex', '0' );
+				if ( width === 390 ) {
+					// Each table fits its box, or the box scrolls on the x axis. The long surname in the fixture overflows the Issued invoices table.
+					const { fits, scrolls } = await box.evaluate( ( el ) => ( {
+						fits: el.scrollWidth <= el.clientWidth,
+						scrolls: getComputedStyle( el ).overflowX === 'auto',
+					} ) );
+					expect( fits || scrolls, `${ caption } fits or scrolls at 390 px` ).toBe( true );
+				}
+				await table.screenshot( { path: test.info().outputPath( `status-${ slug }-${ width }.png` ) } );
+			}
+		} );
+	}
+} );
