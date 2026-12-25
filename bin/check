@@ -267,8 +267,13 @@ check_e2e() {
 	if [ "$STATUS" = 0 ]; then
 		report PASS Playwright "$what: ${counts:-done}" "$SECS"
 		# Screenshots the specs saved with test.info().outputPath(), so a review has them on a green run (#193).
-		# Only PNGs: traces and videos stay failure-only. || true: a run with no screenshots stays green.
-		dev shell "cd /tmp/perfcron-e2e && find test-results -name '*.png' 2>/dev/null | tar -cf - -T -" </dev/null | tar -C "$LOGS" -xf - 2>/dev/null || true
+		# Only PNGs: traces and videos stay failure-only. Listed first: tar refuses an empty
+		# archive with a stderr line on every green run that saved no screenshots.
+		local pngs
+		pngs="$(dev shell "cd /tmp/perfcron-e2e && find test-results -name '*.png' 2>/dev/null" </dev/null || true)"
+		if [ -n "$pngs" ]; then
+			dev shell "cd /tmp/perfcron-e2e && find test-results -name '*.png' | tar -cf - -T -" </dev/null | tar -C "$LOGS" -xf - 2>/dev/null || true
+		fi
 	else
 		first="$(grep -m1 -E '^ *1\) ' "$LOGS/playwright.log" | sed 's/^ *1) //' || true)"
 		report FAIL Playwright "$what: ${counts:-no result}; first: ${first:-$(tail -n1 "$LOGS/playwright.log")}" "$SECS"
