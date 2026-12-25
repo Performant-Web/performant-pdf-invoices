@@ -45,6 +45,9 @@ Against **PDF Invoices & Packing Slips for WooCommerce**, free:
 | E-invoice in the Peppol BIS 3.0 profile | later, with F8 (it is a set of rules on UBL 2.1); sending over the Peppol network never in free (they charge for it too) | F8 |
 | Arabic and right-to-left, Chinese, Japanese and Korean (separate free add-ons) | built in: ahead | F6 |
 | Tax summary table (a separate free add-on) | later | from requests |
+| Tax summary table on the invoice, from the issue-time record | **v0.2** | F9, §12 |
+| E-invoice as UBL 2.1 XML, built from the issue-time record | **v0.2** | F10, §12 |
+| E-invoice XML attached to the invoice email, a setting, off by default | **v0.2** | F11, §12 |
 
 ## 5. Must never
 1. Change an issued invoice. Issued PDFs are immutable; corrections are credit notes (Pro) or a new document, never an edit.
@@ -66,6 +69,11 @@ Against **PDF Invoices & Packing Slips for WooCommerce**, free:
 
 **After v0.1, free** (Mike, 2026-12-16 19:09 Toronto, factory#486):
 - **F8 E-invoices:** the issued invoice as structured data: UBL 2.1 as an XML file, and Factur-X/ZUGFeRD as the same PDF with the CII XML embedded. Built from the issue-time record, so it can never disagree with the printed invoice, and immutable like it (Must never 1). Validated in tests against each format's published rules. No claim of legal compliance for a country (§10). Nothing is sent anywhere: Peppol network delivery stays out of the free plugin.
+
+**Free, v0.2** (Mike, 2026-12-25 10:50 Toronto, on #212: each **later** list becomes the next version now, without waiting for the first release). Written in §12:
+- **F9 Tax summary:** a table of tax per rate on the invoice, stored in the issue-time record (**v0.2**).
+- **F10 UBL 2.1 e-invoice:** the first part of F8, the issued invoice as a UBL 2.1 XML file (**v0.2**).
+- **F11 E-invoice by email:** the XML attached to the invoice email, off by default (**v0.2**).
 
 **Pro (later, candidates):** gated on obvious business value for large stores with real sales, things a small store wouldn't miss (design-guidance #3): credit notes on refunds (linked to the original invoice), customer statements, B2B fields (PO number via the checkout fields API, payment terms, due date), bulk and scheduled exports, accounting handoffs, multi-store, custom branding and templates, proforma invoices, cloud storage, per-country numbering rules. Monetisation ideas beyond the usual gate belong in the Pro repo's plan.
 
@@ -122,3 +130,65 @@ Against **PDF Invoices & Packing Slips for WooCommerce**, free:
 4. **Statuses:** invoices on processing and completed; packing slips on processing; configurable.
 5. **Storage, a setting (F7):** default keeps the issued PDF file (the immutable artefact). Alternative: keep no files; store an issue-time snapshot of the order data and regenerate on demand from the snapshot (never from live order data), so immutability holds either way. Same convention as the leader; no reinvention.
 6. **Free and Pro, re-checked against the leader** (Mike, 2026-12-16 19:09 Toronto, factory#486): e-invoices (UBL 2.1 and Factur-X/ZUGFeRD) are free, built after v0.1 (F8). Peppol network delivery stays out.
+
+## 12. v0.2: the second version (Mike, 2026-12-25 10:50 Toronto, on #212)
+
+Written from the items §4 and §6 mark **later**. The v0.1 text above is unchanged. Every v0.2 item needs no outside connection, no new Composer or npm dependency and no new personal data; anything that does is listed in the pull request under "Decisions for Mike", not here. Pro candidates (§6) stay where they are. v0.2 issues do not wait for a release. Build order: F9, then F10, then F11 (ROADMAP).
+
+### Components (**v0.2**; one class per file, one job, as §7)
+- `TaxSummary`: `TaxSummary::from_order( $order )` returns the tax rows for the snapshot; no hooks, no PDF code.
+- `Einvoice\UblInvoice`: `UblInvoice::xml( $record )` builds UBL 2.1 from a record's snapshot alone (never the live order) with `DOMDocument` (the `dom` extension §7 Checks already requires); throws `EinvoiceUnavailable` for a record it cannot describe.
+- `Einvoice\UblRules`: the checks a built document must pass before it is served (required parts present, totals add up).
+- `Einvoice\EinvoiceAttachment`: attaches the XML to the invoice email (F11), through `Automation`'s attachment path, hooked in the same requests as `Automation`.
+- Changed, not new: `Download` serves `type=e-invoice`; `Admin\OrderBox` shows its link; `Admin\SettingsScreen` and `Settings` get one choice; `Checks` gets one check. `DocumentData` gains one key (below).
+
+### F9 Tax summary
+- **What:** the invoice shows a table "Tax summary": per tax rate, its label and rate, the amount the rate applies to and the tax. It is built once, at issue time, by `TaxSummary::from_order()` from the order's tax lines and items through CRUD getters (HPOS-safe), and stored in the snapshot as the new key `tax_summary` (a list of `{ label, rate, base, tax }` with `amount` and `text` like every money value). The default `templates/invoice.php` prints it after the totals when the key is present, and still declares `@version 1`: the version-1 keys are frozen and a new key breaks no override (§5.3); `tests/fixtures/template-contract-v1.json` gains the key and `TemplateContractTest` still fails when one is removed.
+- **Immutable (§5.1):** an invoice issued before v0.2 has no `tax_summary`; it is never added, recomputed or backfilled, and it prints as it always did.
+- **Empty state:** an order with no tax has no rows and no table. **Error state:** if `TaxSummary` throws, the invoice is issued without the key and the failure is logged (source `performant-pdf-invoices`); issuing never fails or waits for the table (§5.2, §5.5). **Permission:** none of its own; it is part of the invoice.
+- **Given, when, then:**
+  - Given an order with items taxed at 5% and 13%, when it is invoiced, then the snapshot has two rows and the PDF's table lists them in rate order, and the rows' tax adds up to the totals' tax.
+  - Given an order with no tax, when it is invoiced, then the snapshot has no tax rows and the PDF has no table.
+  - Given an invoice issued before v0.2, when its PDF is printed after the update, then its text is the same as before and has no table.
+  - Given a theme override of `invoice.php` at `@version 1` that ignores the key, when an invoice is printed, then it prints without the table and the Status tab raises no new warning.
+- **Tests:** unit tests of `TaxSummary` for one rate, two rates, tax-free, a rounded total and a refunded order; `TemplateContractTest`; a PDF text test (`Tests\PdfText`) for reading order with the table after the totals; a test that a pre-v0.2 record prints unchanged.
+- **Budget:** runs at issue time only; 0 queries on page loads; adds one pass over the order's items and no new query beyond its loaded meta.
+
+### F10 UBL 2.1 e-invoice (the first part of F8)
+- **What:** a UBL 2.1 `Invoice` XML file of the issued invoice, `invoice-<formatted number>.xml`, built by `UblInvoice::xml()` from the record's snapshot alone: number, issue date, currency code, seller (shop name, address, tax ID from Settings as stored in the snapshot), buyer (billing name and address), lines, the tax summary (F9) and totals. It is built on each request and never stored, so it can never disagree with the printed invoice and cannot change (§5.1); its bytes are the same each time. No claim of legal compliance for a country (§10). Nothing is sent anywhere.
+- **Where:** `Download` with `type=e-invoice` (same URL, nonce `perfpdf_download_<order>_e-invoice`, same checks and headers as the invoice, `application/xml`, `attachment; filename="invoice-<formatted number>.xml"`); `Admin\OrderBox` adds "Download e-invoice (XML)" under the PDF link. Staff with `edit_shop_orders`, and the customer whose ID is the order's `get_customer_id()`, as the invoice.
+- **States:**
+  - *Empty:* an order with no invoice shows no link; the URL is 404.
+  - *Older invoice:* a record with no `tax_summary` (issued before v0.2) cannot be described fully: no link; the box says "No e-invoice for invoices issued before version 0.2." and the URL is 404.
+  - *Error:* a record that fails `StatusScreen::intact()` gives the box's existing "Record changed outside the plugin" text and no link; a build or `UblRules` failure is 500 "The e-invoice could not be made: <cause>", logged, and the order is not noted twice.
+  - *Permission:* a bad nonce, an unknown type or order, someone else's order, and a guest order for a customer are 403 (guest orders are staff only), as for the invoice; logged out goes to the login screen.
+- **Given, when, then:**
+  - Given an issued invoice, when staff open its e-invoice link, then they get an XML file whose number, date, totals and tax rows equal the PDF's, and a second request returns the same bytes.
+  - Given the shop's settings change after issue, when the e-invoice is downloaded, then it still shows the issue-time seller.
+  - Given an invoice issued before v0.2, when its order is opened, then there is no e-invoice link and the URL is 404.
+  - Given a customer who is not the order's customer, when they request the URL, then 403.
+  - Given a record whose hash no longer matches, when the e-invoice is requested, then no XML is made.
+- **Tests:** UBL output validated in PHPUnit against UBL 2.1's published schema (the schema file is a test fixture, not a dependency) and `UblRules`; a round-trip test that every number in the XML equals the snapshot's; the `Download` matrix above; HPOS on and off; a test that no `Einvoice\` file loads on a page load.
+- **Budget:** a 10-line invoice's XML under 100 ms and 8 MB peak and a 200-line one under 1 s (targets; the developer measures them on the first build and records the figures in §8); 0 bytes of our code and +0 queries on page loads, since the link is admin and the endpoint is `admin-post.php`.
+
+### F11 E-invoice by email
+- **What:** a setting "Attach the e-invoice (XML) to the invoice email" (`attach_einvoice`, off by default, in `Settings` and sanitised by `Settings::sanitize()`). When on, `EinvoiceAttachment` adds `invoice-<formatted number>.xml`, as a temporary file removed as the PDF's is, to each email that already carries the invoice PDF (§7 Automation), after the PDF.
+- **Never delays or blocks the email (§5.2):** any failure to build the XML leaves the email as it is (PDF only), logs it, notes the order "E-invoice not attached: <cause>" and adds no retry of its own.
+- **States:** *Off* (default): no change in any email. *Empty:* an invoice with no `tax_summary` is sent without the XML and the order is noted once. *Permission:* the setting needs `manage_woocommerce`, as the other settings. The deferred and background paths (§7 Automation) attach it to the follow-up email the same way.
+- **Given, when, then:**
+  - Given the setting on and an invoiced order, when the processing email is sent, then it carries the PDF and the XML and the temporary file is gone afterwards.
+  - Given the setting off, when the same email is sent, then it carries the PDF only.
+  - Given the setting on and `UblInvoice` throws, when the email is sent, then it goes with the PDF only and the order has the note.
+  - Given the setting on and a huge invoice (§7 Background), when the follow-up email is sent, then it carries both files.
+- **Tests:** the Automation attachment tests extended: on, off, XML failure (email still sent), pre-v0.2 invoice, deferred and background follow-ups, temporary file removed on `wp_mail_succeeded`, `wp_mail_failed` and `shutdown`.
+- **Budget:** 0 on page loads; at most the F10 figures added to the request that already prints the invoice.
+
+### Status and diagnostics (all three)
+`Checks` gains `einvoice_ready` (`pass`; `warn` when the `dom` extension is missing, as `php_extensions` already fails for it, so the cause says E-invoices need it), and `Diagnostics` prints "E-invoice attachment: on" or "off" under Settings; both stay static and load no PDF code.
+
+### Other tests for §9
+Visual regression gains one fixture with a two-rate tax summary; the pain suite is unchanged; the Playwright order flow downloads the XML once.
+
+### Open questions
+- Does the version-1 snapshot's `lines` carry each line's tax rate and tax, and does it carry the currency code (not only text formatted for the currency)? F9 and F10 need both; if not, `DocumentData` adds them as new keys (additive) in the F9 issue.
+- Which UBL 2.1 customisation and profile identifiers the file declares: not decided here; the F10 issue takes them from the published UBL 2.1 specification and writes them into this section.
