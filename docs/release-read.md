@@ -52,30 +52,31 @@ SQL: every query that takes a value uses `$wpdb->prepare()`. The ones built from
 
 Dev site (WordPress 7.2, WooCommerce 11.4.1, Chrome through DevTools; no Playwright script was written, and no mail server exists, so order emails fail to send with "Could not instantiate mail function" in the order notes. The failure is the sandbox's, not the plugin's).
 
-Content made: one product, one guest order (Ana Müller, Berlin, 2 × $49.50, processing).
+Second pass on 2026-12-25 (issue #208), on a fresh site. Content made: two products (one with a long name), three orders in Processing (Ana Müller, Berlin; a customer with a 50-letter surname, a long company name and a long address, with several rows; a third for the same customer), one customer account (`cust1`), and, for the failed state, a `_perfpdf_failure` record written on two orders by WP-CLI. Every flow below was looked at in Chrome at 1280 px and 390 px with a screenshot; the screenshots were read and are not committed.
 
 | Flow | 1280 px | 390 px |
 | --- | --- | --- |
-| Order reaches Processing | Invoice 1 and the packing slip were issued on their own; the order notes say "PDF invoice 1 issued." The email failure was noted and did not stop the invoice. | not repeated |
-| Order screen, PDF documents box | Shows "Invoice 1, December 24, 2026" with a download link, and the packing slip with its link. Clear. | not looked at |
-| Download the PDF | **Not done**: the PDF was not opened in the browser. Covered by `DownloadTest` and `download.spec.ts`. | not done |
-| Settings tab | not screenshotted at 1280 | One column, nothing cut off, every field and the Save button reachable. |
-| Status tab | "All checks passed", no failures, empty queue, fonts table, one issued invoice and one packing slip listed. No layout shift seen. | Page fits. The issued-invoices and packing-slips tables: header labels sit in one row while each row's cells stack, so labels do not line up with values (#202). |
-| Support tab | **Not looked at** | **Not looked at** |
-| Bulk action from the orders list | **Not done** | **Not done** |
-| My Account download | **Not done** (no customer account) | **Not done** |
-| Print a test PDF, retry a failure | **Not done** | **Not done** |
-| Deactivate, uninstall | **Not done**. Covered by `UninstallTest`; the uninstall file was read (drops the sequence table, deletes options and failure meta; keeps issued PDFs unless the setting says to delete them). | |
+| Order reaches Processing | Invoice and packing slip were issued on their own; the notes say "PDF invoice 2 issued." The two email failures were noted and did not stop the invoice. | not repeated |
+| Order screen, PDF documents box | "Invoice 2, December 25, 2026" and the packing slip, each with its link, in the sidebar under the notes. Clear. | The box sits above the order on one column; both links readable, nothing cut off. The long name wraps. |
+| Download the PDF | Both links answer 200, `application/pdf`, `inline`, a file starting `%PDF-1.7`. The browser's own PDF viewer was not looked at (headless Chrome). | same links |
+| Settings tab | Looked at in full: every section reachable, labels beside fields, nothing cut off. | One column, nothing cut off, every field and the Save button reachable. |
+| Status tab | Checks, Failures (two rows, one with a long cause text, each with a Retry button), Test PDF, Fonts, Issued invoices and Packing slips with the long name. No overlap. | Page fits. Failures empty state ("No failed PDFs.") looked at here; the tables' header labels line up with their cells (the #202 fault is gone). |
+| Support tab | Diagnostics text box and Copy diagnostics button; text readable, no email or customer detail in it. | Same on one column; the box scrolls, the button is below it. |
+| Bulk action from the orders list | The "PDF invoices" and "PDF packing slips" actions are in the dropdown. Applying "PDF invoices" to the three orders opened one PDF. Packing slips take the same path and were not applied. | The list shows the long name wrapped, the checkboxes and the Bulk actions dropdown with Apply; usable. |
+| My Account download | The customer sees Orders #14 and #15 with View and Invoice buttons, and no packing slip. Both Invoice links answer 200 as PDF; the same link pointed at another customer's order answers 403. | Buttons stack in full width; nothing cut off. |
+| Print a test PDF | The button posts and answers a PDF (200, `%PDF-1.7`). | Button reachable. |
+| Retry a failure | Retry on #15 redirected with `retry=success`, the notice said "PDF invoice 3 printed. It is ready on the order screen and in the customer's account; no email was sent.", and the row left the Failures list (one row remained). | same buttons |
+| Deactivate, uninstall | Deactivated, then `wp plugin uninstall performant-pdf-invoices --skip-delete`: the sequence table, options and failure meta were gone; the PDFs in uploads stayed (the setting was off); the one option left is `perfpdf_high_water`, kept on purpose so a number is not reused (`uninstall.php`). The plugin folder stayed. Activated again afterwards. | not applicable (WP-CLI) |
 
-Also seen: the browser console shows one `ERR_NAME_NOT_RESOLVED` on each admin page, a request for an outside resource that the sandbox blocks; it was not traced to the plugin or to core and WooCommerce. A caption repeats each table's heading on the Status tab (#202). The Chinese, Japanese and Korean samples in the Fonts table show as boxes in the browser next to "Covered" (#203).
+Also seen: the browser console shows one `ERR_NAME_NOT_RESOLVED` on each admin page (the admin-bar avatar with no network, not a finding). The Chinese, Japanese and Korean samples in the Fonts table show as boxes in the browser; the note under the table now says this does not affect the PDF (#203). The "Covered" label next to them is the PDF fonts', and the PDFs themselves were not read back in a viewer.
 
 ## Found
 
-- #202: Status tables at 390 px misalign and repeat their heading as a caption.
-- #203: Status Fonts table shows CJK samples as boxes next to "Covered".
+- #202: Status tables at 390 px misalign and repeat their heading as a caption. Not seen on the second pass.
+- #203: Status Fonts table shows CJK samples as boxes next to "Covered". Answered by the note under the table.
 
-No defect small and certain enough to fix in this PR was found, so no code changed.
+No new defect was found on the second pass, so no code changed.
 
 ## Not checked
 
-The parts marked "Not done" above; Dompdf and the prefixed vendor code; the PDF's look on paper; the e2e specs were not run one by one (the gate runs the changed ones); performance numbers beyond the tests named; any real mail delivery; real-browser use of RTL and CJK PDFs.
+Dompdf and the prefixed vendor code; the PDF's look on paper and in a PDF viewer; the e2e specs were not run one by one (the gate runs the changed ones); performance numbers beyond the tests named; any real mail delivery (no mail server in the sandbox); real-browser use of RTL and CJK PDFs; the packing-slip bulk action and an empty bulk selection; multisite by hand.
