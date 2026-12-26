@@ -75,7 +75,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         if: steps.plan.outputs.docs-only != 'true'
         with:
           php-version: "8.3"
@@ -121,7 +121,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # the docs-only check lists the PR's files
-    uses: Performant-Web/ci/.github/workflows/wp-stack.yml@f6e3dcac90238e1f4ee252ccb323471cf61e6848 # main at ci#14 (v1.0.0 plus vendor-prefixed/ in wporg-readiness)
+    uses: Performant-Web/ci/.github/workflows/wp-stack.yml@8f139ebcdcf24fa3193f65df0e078fe2a5219280 # main at ci#14 (v1.0.0 plus vendor-prefixed/ in wporg-readiness)
     with:
       # A WordPress release bump (wp-release/<version>, factory#124): the full matrix.
       # Otherwise by event: scheduled and manual "nightly".
@@ -179,7 +179,7 @@ jobs:
       # Everything a WordPress.org reviewer would bounce (factory WPORG.md, factory#123).
       - name: WordPress.org readiness
         if: steps.plan.outputs.docs-only != 'true'
-        uses: Performant-Web/ci/.github/actions/wporg-readiness@f6e3dcac90238e1f4ee252ccb323471cf61e6848 # main at ci#14 (v1.0.0 plus vendor-prefixed/ in wporg-readiness)
+        uses: Performant-Web/ci/.github/actions/wporg-readiness@8f139ebcdcf24fa3193f65df0e078fe2a5219280 # main at ci#14 (v1.0.0 plus vendor-prefixed/ in wporg-readiness)
         with:
           zip: dist/performant-pdf-invoices.zip
 
