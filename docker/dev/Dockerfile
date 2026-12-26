@@ -9,17 +9,17 @@
 # ecosystem) moves the digest when the base's tag moves. most-common is last,
 # so a build without --target gets it.
 
-FROM ghcr.io/performant-web/cm-dev:oldest-supported@sha256:3590798ca89169c16e766008e8cb47eedf2f7b05d6cb3c9089c66eaa45142640 AS oldest-supported
+FROM ghcr.io/performant-web/cm-dev:oldest-supported@sha256:943b9b11a73480930107ea16b34d319354c66bd6a856e6d8dd52ffdbeeaf41d9 AS oldest-supported
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends poppler-utils \
 	&& rm -rf /var/lib/apt/lists/*
 
-FROM ghcr.io/performant-web/cm-dev:newest@sha256:3fc4b1e115468382925373383109bd3e2b6d3f3d1694e3facf1bb63e31415dba AS newest
+FROM ghcr.io/performant-web/cm-dev:newest@sha256:972f130a6bc72bf6ea601de7871dfc35a660351a12acf8bd4a275262e2c7e3ed AS newest
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends poppler-utils \
 	&& rm -rf /var/lib/apt/lists/*
 
-FROM ghcr.io/performant-web/cm-dev:most-common@sha256:2e08932b704b225be6f963bdebbcb937ed0317e50dc761f68ac93b9884797153 AS most-common
+FROM ghcr.io/performant-web/cm-dev:most-common@sha256:3383092d21b8edcdd63fca6f82a0db2e43135915bdf7dd0b1bbc1739ec5a6210 AS most-common
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends poppler-utils \
 	&& rm -rf /var/lib/apt/lists/*
