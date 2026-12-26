@@ -10,6 +10,7 @@ namespace Performant\PdfInvoices\Tests;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\PdfInvoices\DocumentData;
 use Performant\PdfInvoices\Settings;
+use Performant\PdfInvoices\TaxSummary;
 use WP_UnitTestCase;
 
 /**
@@ -63,13 +64,13 @@ class DocumentDataTest extends WP_UnitTestCase {
 		$fee   = current( $order->get_fees() );
 
 		$expected = array(
-			'version'  => 1,
-			'type'     => 'invoice',
-			'document' => array(
+			'version'     => 1,
+			'type'        => 'invoice',
+			'document'    => array(
 				'number' => '',
 				'date'   => '',
 			),
-			'shop'     => array(
+			'shop'        => array(
 				'name'    => 'Acme GmbH',
 				'address' => array( 'Hafenstr. 9', '20457 Hamburg' ),
 				'tax_id'  => 'DE123456789',
@@ -77,7 +78,7 @@ class DocumentDataTest extends WP_UnitTestCase {
 				'accent'  => '#1a73e8',
 				'footer'  => 'Thank you for your order.',
 			),
-			'order'    => array(
+			'order'       => array(
 				'id'             => $order->get_id(),
 				'number'         => (string) $order->get_id(),
 				'date'           => '2026-12-01T10:00:00+00:00',
@@ -86,43 +87,49 @@ class DocumentDataTest extends WP_UnitTestCase {
 				'payment_method' => 'Direct bank transfer',
 				'customer_note'  => 'Leave it at the door.',
 			),
-			'billing'  => array(
+			'billing'     => array(
 				'name'    => 'Erika Mustermann',
 				'company' => 'Beispiel AG',
 				'address' => array( 'Hauptstr. 1', '10115 Berlin' ),
 				'email'   => 'erika@example.com',
 				'phone'   => '+49 30 123456',
 			),
-			'shipping' => array(
+			'shipping'    => array(
 				'name'    => 'Erika Mustermann',
 				'company' => '',
 				'address' => array( 'Gartenweg 2', '10117 Berlin' ),
 				'method'  => 'Flat rate',
 			),
-			'lines'    => array(
+			'lines'       => array(
 				array(
-					'name'     => 'Mug',
-					'sku'      => 'MUG-1',
-					'meta'     => array(),
-					'quantity' => 2,
-					'price'    => $this->money( '10.00', "10,00\u{a0}€" ),
-					'total'    => $this->money( '20.00', "20,00\u{a0}€" ),
+					'name'      => 'Mug',
+					'sku'       => 'MUG-1',
+					'meta'      => array(),
+					'quantity'  => 2,
+					'price'     => $this->money( '10.00', "10,00\u{a0}€" ),
+					'total'     => $this->money( '20.00', "20,00\u{a0}€" ),
+					'net'       => $this->money( '20.00', "20,00\u{a0}€" ),
+					'tax'       => $this->money( '3.80', "3,80\u{a0}€" ),
+					'tax_rates' => array( '19' ),
 				),
 				array(
-					'name'     => 'T-shirt',
-					'sku'      => 'TS-L',
-					'meta'     => array(
+					'name'      => 'T-shirt',
+					'sku'       => 'TS-L',
+					'meta'      => array(
 						array(
 							'label' => 'Size',
 							'value' => 'Large',
 						),
 					),
-					'quantity' => 1,
-					'price'    => $this->money( '15.00', "15,00\u{a0}€" ),
-					'total'    => $this->money( '15.00', "15,00\u{a0}€" ),
+					'quantity'  => 1,
+					'price'     => $this->money( '15.00', "15,00\u{a0}€" ),
+					'total'     => $this->money( '15.00', "15,00\u{a0}€" ),
+					'net'       => $this->money( '15.00', "15,00\u{a0}€" ),
+					'tax'       => $this->money( '2.85', "2,85\u{a0}€" ),
+					'tax_rates' => array( '19' ),
 				),
 			),
-			'totals'   => array(
+			'totals'      => array(
 				$this->row( 'cart_subtotal', 'Subtotal:', "35,00\u{a0}€" ),
 				$this->row( 'discount', 'Discount:', "-5,00\u{a0}€" ),
 				$this->row( 'shipping', 'Shipping:', "5,00\u{a0}€\u{a0}via Flat rate" ),
@@ -131,8 +138,24 @@ class DocumentDataTest extends WP_UnitTestCase {
 				$this->row( 'payment_method', 'Payment method:', 'Direct bank transfer' ),
 				$this->row( 'order_total', 'Total:', "44,03\u{a0}€" ),
 			),
-			'locale'   => 'en_US',
-			'rtl'      => false,
+			'locale'      => 'en_US',
+			'rtl'         => false,
+			'amounts'     => array(
+				'subtotal' => $this->money( '35.00', "35,00\u{a0}€" ),
+				'discount' => $this->money( '5.00', "5,00\u{a0}€" ),
+				'shipping' => $this->money( '5.00', "5,00\u{a0}€" ),
+				'fees'     => $this->money( '2.00', "2,00\u{a0}€" ),
+				'tax'      => $this->money( '7.03', "7,03\u{a0}€" ),
+				'total'    => $this->money( '44.03', "44,03\u{a0}€" ),
+			),
+			'tax_summary' => array(
+				array(
+					'label' => 'VAT',
+					'rate'  => '19',
+					'base'  => $this->money( '37.00', "37,00\u{a0}€" ),
+					'tax'   => $this->money( '7.03', "7,03\u{a0}€" ),
+				),
+			),
 		);
 
 		$this->assertSame( $expected, DocumentData::from_order( $order, 'invoice', self::SHOP ) );
@@ -190,6 +213,45 @@ class DocumentDataTest extends WP_UnitTestCase {
 				$this->assertStringNotContainsString( '€', (string) $value, 'An amount in a packing slip.' );
 			}
 		);
+	}
+
+	public function test_a_packing_slip_has_no_tax_keys() {
+		$data = DocumentData::from_order( $this->full_order(), 'packing-slip', self::SHOP );
+
+		$this->assertArrayNotHasKey( 'tax_summary', $data );
+		$this->assertArrayNotHasKey( 'amounts', $data );
+		$this->assertSame( array( 'name', 'sku', 'meta', 'quantity' ), array_keys( $data['lines'][0] ) );
+	}
+
+	/**
+	 * A tax summary that throws is left out and logged once, and the rest of the snapshot is unchanged.
+	 */
+	public function test_a_failing_tax_summary_is_logged_and_issuing_goes_on() {
+		$logger = new class() extends \WC_Logger {
+			/**
+			 * The log lines, as source and message.
+			 *
+			 * @var string[]
+			 */
+			public array $lines = array();
+
+			// phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames
+			public function log( $level, $message, $context = array() ) {
+				$this->lines[] = $context['source'] . ': ' . $message;
+			}
+		};
+		add_filter( 'woocommerce_logging_class', static fn() => $logger );
+		TaxSummary::$fail_with = new \RuntimeException( 'boom' );
+		$order                 = $this->full_order();
+		try {
+			$data = DocumentData::from_order( $order, 'invoice', self::SHOP );
+		} finally {
+			TaxSummary::$fail_with = null;
+		}
+
+		$this->assertArrayNotHasKey( 'tax_summary', $data );
+		$this->assertArrayHasKey( 'amounts', $data );
+		$this->assertSame( array( 'performant-pdf-invoices: Order ' . $order->get_id() . ': tax summary not built: boom' ), $logger->lines );
 	}
 
 	public function test_the_snapshot_survives_a_json_round_trip() {
