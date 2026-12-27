@@ -17,9 +17,8 @@ use WP_UnitTestCase;
 class TaxSummaryPdfTest extends WP_UnitTestCase {
 
 	/**
-	 * The text pdftotext -raw reads from a fixture's PDF, lower-cased, or a skip without pdftotext. Lower-cased because
-	 * the headings' CSS uppercase is applied in a test run alone and not after some other tests in the full suite; the
-	 * words and their order are what these tests are about.
+	 * The text pdftotext -raw reads from a fixture's PDF, exactly as printed (case included), or a skip without
+	 * pdftotext. Never lower-case it: the headings' uppercase is part of what an older invoice must keep printing.
 	 *
 	 * @param string $name Fixture file name without .json.
 	 */
@@ -28,7 +27,7 @@ class TaxSummaryPdfTest extends WP_UnitTestCase {
 		if ( null === $text ) {
 			$this->markTestSkipped( 'pdftotext is not in this dev image.' );
 		}
-		return mb_strtolower( $text );
+		return $text;
 	}
 
 	public function test_the_tax_summary_reads_after_the_totals_and_before_the_footer() {
@@ -36,7 +35,7 @@ class TaxSummaryPdfTest extends WP_UnitTestCase {
 
 		$offset = 0;
 		foreach ( array( 'Fixture Coffee Roasters', 'INV-0042', 'BILL TO', 'Ada Lovelace', 'Espresso beans', 'Filter grinder', 'Subtotal 114,00 €', 'Total 119,00 €', 'Tax summary', 'Tax Rate Taxable amount Tax amount', 'GST 5% 25,00 € 1,25 €', 'HST 13% 94,00 € 12,22 €', 'Thank you for your order.' ) as $line ) {
-			$at = mb_strpos( $text, mb_strtolower( $line ), $offset );
+			$at = mb_strpos( $text, $line, $offset );
 			$this->assertNotFalse( $at, "\"$line\" is missing or out of order in the text:\n$text" );
 			$offset = $at + mb_strlen( $line );
 		}
@@ -45,6 +44,6 @@ class TaxSummaryPdfTest extends WP_UnitTestCase {
 	public function test_an_invoice_issued_before_the_tax_summary_prints_as_before() {
 		$lines = array_values( array_filter( array_map( static fn( string $line ): string => trim( $line, " \t\n\r\0\x0B\f" ), explode( "\n", $this->text_of( 'invoice' ) ) ), 'strlen' ) );
 
-		$this->assertSame( array_map( 'mb_strtolower', RtlTest::expected( 'invoice' ) ), $lines );
+		$this->assertSame( RtlTest::expected( 'invoice' ), $lines );
 	}
 }

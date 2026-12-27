@@ -36,7 +36,7 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 	th, td { vertical-align: top; text-align: left; padding: 0; }
 	[dir="rtl"] th, [dir="rtl"] td { text-align: right; }
 	h1 { font-size: 20pt; color: <?php echo esc_html( $perfpdf_accent ); ?>; margin: 0 0 6pt 0; }
-	h2 { font-size: 9pt; color: <?php echo esc_html( $perfpdf_accent ); ?>; margin: 0 0 4pt 0; }
+	h2 { font-size: 9pt; text-transform: uppercase; letter-spacing: 0.5pt; color: <?php echo esc_html( $perfpdf_accent ); ?>; margin: 0 0 4pt 0; }
 	.shop-name { font-size: 14pt; font-weight: bold; margin: 0 0 4pt 0; }
 	.logo { max-width: 180pt; max-height: 70pt; margin: 0 0 4pt 0; }
 	.muted { color: #666666; }
