@@ -36,6 +36,9 @@ final class SettingsFields {
 			'background_invoices'       => $this->field( 'documents', __( 'Make checkout invoices in the background', 'performant-pdf-invoices' ), 'checkbox' ) + array(
 				'help' => __( 'The order confirmation email goes without the invoice and says it will follow; the invoice is sent in a separate email a few moments later. Turn this on if placing an order is slow on your hosting.', 'performant-pdf-invoices' ),
 			),
+			'attach_einvoice'           => $this->field( 'documents', __( 'Attach the e-invoice (XML) to the invoice email', 'performant-pdf-invoices' ), 'checkbox' ) + array(
+				'help' => __( 'Adds invoice-<number>.xml, a UBL 2.1 e-invoice, after the PDF in every email that carries the invoice. Invoices issued before version 0.2 are sent without it.', 'performant-pdf-invoices' ),
+			),
 			'paper'                     => $this->field( 'documents', __( 'Paper size', 'performant-pdf-invoices' ), 'paper', true ) + array(
 				'help' => __( 'Invoices already kept as files keep the paper they were first printed on.', 'performant-pdf-invoices' ),
 			),

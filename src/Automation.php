@@ -345,13 +345,34 @@ final class Automation {
 	 * @throws \RuntimeException When it can't be written.
 	 */
 	private static function temp_file( \WC_Order $order, string $pdf ): string {
+		return self::write_temp( self::file_name( $order, 'pdf' ), $pdf );
+	}
+
+	/**
+	 * The attachment's file name for the order's invoice: invoice-<number>.<extension>.
+	 *
+	 * @param \WC_Order $order     The order.
+	 * @param string    $extension The extension, without the dot.
+	 */
+	public static function file_name( \WC_Order $order, string $extension ): string {
+		return sanitize_file_name( 'invoice-' . self::number( $order ) . '.' . $extension );
+	}
+
+	/**
+	 * Write bytes to a temporary file of this request, removed on wp_mail_succeeded, wp_mail_failed or shutdown.
+	 *
+	 * @param string $name  The file name.
+	 * @param string $bytes The content.
+	 * @throws \RuntimeException When it can't be written.
+	 */
+	public static function write_temp( string $name, string $bytes ): string {
 		$dir = trailingslashit( get_temp_dir() ) . 'perfpdf-' . wp_generate_password( 16, false );
 		if ( ! wp_mkdir_p( $dir ) ) {
 			throw new \RuntimeException( 'the temporary folder could not be created.' );
 		}
-		$file = $dir . '/' . sanitize_file_name( 'invoice-' . self::number( $order ) . '.pdf' );
+		$file = $dir . '/' . $name;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- a local temporary file; the failure is handled.
-		if ( strlen( $pdf ) !== @file_put_contents( $file, $pdf ) ) {
+		if ( strlen( $bytes ) !== @file_put_contents( $file, $bytes ) ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir, WordPress.PHP.NoSilencedErrors.Discouraged -- our own temporary folder.
 			@rmdir( $dir );
 			throw new \RuntimeException( 'the temporary file could not be written.' );

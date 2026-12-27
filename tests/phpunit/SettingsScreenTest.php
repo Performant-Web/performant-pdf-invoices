@@ -92,6 +92,20 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'letter', get_option( Settings::OPTION )['paper'] );
 	}
 
+	public function test_the_einvoice_checkbox_follows_the_background_one_and_is_unchecked_by_default() {
+		$this->screen->register_setting();
+		ob_start();
+		do_settings_sections( SettingsScreen::SLUG );
+		$html = (string) ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '/name="perfpdf_settings\[background_invoices\]".*name="perfpdf_settings\[attach_einvoice\]"/s', $html );
+		$this->assertStringContainsString( 'Attach the e-invoice (XML) to the invoice email', $html );
+		$this->assertDoesNotMatchRegularExpression( '/name="perfpdf_settings\[attach_einvoice\]"[^>]*checked/', $html );
+
+		update_option( Settings::OPTION, array( 'attach_einvoice' => '1' ) );
+		$this->assertTrue( get_option( Settings::OPTION )['attach_einvoice'] );
+	}
+
 	public function test_every_field_has_a_label_and_a_name() {
 		$this->screen->register_setting();
 		ob_start();
