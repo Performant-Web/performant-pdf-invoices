@@ -222,6 +222,33 @@ class AutomationTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'invoice-1.pdf' ), array_keys( $this->mails[1]['attachments'] ) );
 	}
 
+	public function test_the_deferred_follow_up_carries_the_xml_after_the_pdf_when_the_setting_is_on() {
+		update_option( Settings::OPTION, array( 'attach_einvoice' => true ) );
+		add_filter( 'perfpdf_defer_invoice', '__return_true' );
+		$order = $this->order();
+		$this->placing_order( 'woocommerce_checkout_order_processed' );
+
+		$order->update_status( 'processing' );
+		unset( $GLOBALS['wp_actions']['woocommerce_checkout_order_processed'] );
+		do_action( 'perfpdf_print_invoice', $order->get_id() );
+
+		$this->assertSame( array(), $this->mails[0]['attachments'] );
+		$this->assertSame( array( 'invoice-1.pdf', 'invoice-1.xml' ), array_keys( $this->mails[1]['attachments'] ) );
+	}
+
+	public function test_a_huge_invoices_follow_up_carries_the_xml_after_the_pdf_when_the_setting_is_on() {
+		update_option( Settings::OPTION, array( 'attach_einvoice' => true ) );
+		add_filter( 'perfpdf_background_line_threshold', static fn() => 1 );
+		$order = $this->ten_line_order();
+		$order->update_status( 'processing' );
+		$this->assertSame( array(), $this->mails[0]['attachments'] );
+
+		do_action( 'perfpdf_print_in_background', $order->get_id() );
+
+		$this->assertCount( 2, $this->mails );
+		$this->assertSame( array( 'invoice-1.pdf', 'invoice-1.xml' ), array_keys( $this->mails[1]['attachments'] ) );
+	}
+
 	public function test_the_background_setting_defers_the_checkout_invoice_only() {
 		update_option( Settings::OPTION, array( 'background_invoices' => true ) );
 		$order = $this->order();

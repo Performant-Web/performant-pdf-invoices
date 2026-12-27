@@ -222,6 +222,15 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertTrue( Settings::sanitize( array( 'background_invoices' => '1' ) )['background_invoices'] );
 	}
 
+	public function test_attach_einvoice_is_off_unless_ticked() {
+		$this->assertFalse( Settings::get()['attach_einvoice'] );
+		$this->assertTrue( Settings::sanitize( array( 'attach_einvoice' => '1' ) )['attach_einvoice'] );
+		foreach ( array( null, '0', array( '1' ) ) as $bad ) {
+			$input = null === $bad ? array() : array( 'attach_einvoice' => $bad );
+			$this->assertFalse( Settings::sanitize( $input )['attach_einvoice'] );
+		}
+	}
+
 	public function test_paper_is_automatic_a4_or_letter() {
 		$this->assertSame( 'auto', Settings::sanitize( array() )['paper'] );
 		$this->assertSame( 'A4', Settings::sanitize( array( 'paper' => 'A4' ) )['paper'] );
