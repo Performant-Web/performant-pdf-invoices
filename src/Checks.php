@@ -43,6 +43,7 @@ final class Checks {
 			}
 		}
 		$checks['php_extensions'] = array( self::class, 'php_extensions' );
+		$checks['einvoice_ready'] = array( self::class, 'einvoice_ready' );
 		$checks['records_intact'] = array( self::class, 'records_intact' );
 		foreach ( array( DocumentData::INVOICE, DocumentData::PACKING_SLIP ) as $type ) {
 			$checks[ 'template_' . str_replace( '-', '_', $type ) ] = static fn(): array => self::template( $type );
@@ -97,6 +98,28 @@ final class Checks {
 			);
 		}
 		return self::result( 'php_extensions', $label );
+	}
+
+	/**
+	 * The DOM extension the e-invoice XML needs (SPEC §12). A warning, not a failure: PDFs and the XML-free emails
+	 * still work without it, and php_extensions already fails for dom.
+	 *
+	 * @param callable(string): bool|null $loaded Whether an extension is loaded; extension_loaded() by default.
+	 * @return array{id: string, label: string, status: string, cause: string, fix: string}
+	 */
+	public static function einvoice_ready( ?callable $loaded = null ): array {
+		$loaded = $loaded ?? 'extension_loaded';
+		$label  = self::label( 'einvoice_ready' );
+		if ( $loaded( 'dom' ) ) {
+			return self::result( 'einvoice_ready', $label );
+		}
+		return self::result(
+			'einvoice_ready',
+			$label,
+			self::WARN,
+			__( 'The PHP dom extension is missing, and e-invoices (XML) need it.', 'performant-pdf-invoices' ),
+			__( 'Ask your host to enable PHP’s dom extension.', 'performant-pdf-invoices' )
+		);
 	}
 
 	/**
@@ -333,6 +356,7 @@ final class Checks {
 			'documents_folder'      => __( 'Folder for issued PDFs', 'performant-pdf-invoices' ),
 			'folder_protected'      => __( 'Folder protection', 'performant-pdf-invoices' ),
 			'php_extensions'        => __( 'PHP extensions', 'performant-pdf-invoices' ),
+			'einvoice_ready'        => __( 'E-invoices', 'performant-pdf-invoices' ),
 			'records_intact'        => __( 'Invoice records', 'performant-pdf-invoices' ),
 			'template_invoice'      => __( 'Invoice template', 'performant-pdf-invoices' ),
 			'template_packing_slip' => __( 'Packing slip template', 'performant-pdf-invoices' ),

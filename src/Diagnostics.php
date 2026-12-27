@@ -133,6 +133,7 @@ final class Diagnostics {
 			__( 'Storage', 'performant-pdf-invoices' )   => (string) $s['storage'],
 			__( 'Paper', 'performant-pdf-invoices' )     => 'auto' === $s['paper'] ? 'auto (' . Storage::automatic_paper() . ')' : (string) $s['paper'],
 			__( 'Background PDFs', 'performant-pdf-invoices' ) => $s['background_invoices'] ? 'on' : 'off',
+			__( 'E-invoice attachment', 'performant-pdf-invoices' ) => $s['attach_einvoice'] ? 'on' : 'off',
 			__( 'Shop name', 'performant-pdf-invoices' ) => $set( $s['shop_name'] ),
 			__( 'Tax ID', 'performant-pdf-invoices' )    => $set( $s['tax_id'] ),
 			__( 'Logo', 'performant-pdf-invoices' )      => $set( $s['logo'] ),
