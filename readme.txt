@@ -184,7 +184,7 @@ Performant PDF Invoices stores the records below on your site and sends nothing 
 
 = 0.1.0 =
 * In development.
-* E-invoice, first part: the code that builds an issued invoice as a UBL 2.1 XML file from the record kept at issue time, and the checks it must pass. Nothing sends or offers it yet.
+* E-invoice: an issued invoice can be downloaded as a UBL 2.1 XML file (invoice-<number>.xml), built from the record kept at issue time. Shop staff can download it from the order screen's "PDF documents" box, and so can the order's customer. Invoices issued before version 0.2 have no e-invoice.
 * E-invoice by email: a new setting, off by default, attaches invoice-<number>.xml (UBL 2.1) after the PDF to every email that carries the invoice. Invoices issued before version 0.2 are sent without it.
 * Status tab and Copy diagnostics: an "E-invoices" check warns when the PHP dom extension is missing, and the diagnostics say whether the e-invoice attachment is on.
 * Invoices show a "Tax summary" table after the totals: per tax rate, its label, the rate, the taxable amount and the tax, as stored when the invoice was issued. Invoices issued before it, tax-free orders and theme templates that don't print it look as before.
