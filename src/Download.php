@@ -21,7 +21,7 @@ final class Download {
 	/**
 	 * The document types the route serves.
 	 */
-	private const TYPES = array( 'invoice', 'packing-slip' );
+	private const TYPES = array( 'invoice', 'packing-slip', 'e-invoice' );
 
 	/**
 	 * Hook the route. Logged-out requests reach the nopriv hook, which sends them to the login screen.
@@ -35,7 +35,7 @@ final class Download {
 	 * The signed URL of an order's document, for the current user.
 	 *
 	 * @param \WC_Order $order The order.
-	 * @param string    $type  The document type: invoice or packing-slip.
+	 * @param string    $type  The document type: invoice, packing-slip or e-invoice.
 	 */
 	public static function url( \WC_Order $order, string $type ): string {
 		$url = add_query_arg(
@@ -72,7 +72,7 @@ final class Download {
 		foreach ( $response['headers'] as $name => $value ) {
 			header( $name . ': ' . $value );
 		}
-		echo $response['body']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the PDF's bytes, served as application/pdf.
+		echo $response['body']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the PDF's or XML's bytes.
 		exit;
 	}
 
@@ -103,10 +103,14 @@ final class Download {
 
 		$name = self::file_name( $order, $type );
 		if ( null === $name ) {
-			$message = 'invoice' === $type
-				? __( 'This order has no invoice yet.', 'performant-pdf-invoices' )
-				: __( 'This order has no packing slip yet.', 'performant-pdf-invoices' );
+			$message = 'packing-slip' === $type
+				? __( 'This order has no packing slip yet.', 'performant-pdf-invoices' )
+				: __( 'This order has no invoice yet.', 'performant-pdf-invoices' );
 			return self::answer( 404, $message );
+		}
+
+		if ( 'e-invoice' === $type ) {
+			return self::einvoice( $order, $name );
 		}
 
 		$pdf = 'invoice' === $type ? Storage::invoice_pdf( $order ) : PackingSlips::pdf( $order );
@@ -129,6 +133,47 @@ final class Download {
 	}
 
 	/**
+	 * The e-invoice: the UBL XML built from the issue-time record, checked against its rules. Nothing is made from a
+	 * record whose hash no longer matches. A download never notes the order.
+	 *
+	 * @param \WC_Order $order The order, which has an invoice.
+	 * @param string    $name  The file name.
+	 * @return array{status: int, headers: array<string, string>, body: string}
+	 * @throws \RuntimeException Never: it is raised and caught inside, when a rule of the e-invoice fails.
+	 */
+	private static function einvoice( \WC_Order $order, string $name ): array {
+		$record = (array) Documents::get( $order );
+		if ( ! Admin\StatusScreen::intact( $record ) ) {
+			return self::answer( 500, __( 'The e-invoice could not be made: the invoice record no longer matches its hash, so no XML was made from it.', 'performant-pdf-invoices' ) );
+		}
+
+		try {
+			$xml      = Einvoice\UblInvoice::xml( $record );
+			$failures = Einvoice\UblRules::check( $xml );
+			if ( array() !== $failures ) {
+				throw new \RuntimeException( implode( '; ', $failures ) );
+			}
+		} catch ( Einvoice\EinvoiceUnavailable $e ) {
+			return self::answer( 404, __( 'This invoice was issued before version 0.2, so it has no e-invoice.', 'performant-pdf-invoices' ) );
+		} catch ( \Throwable $e ) {
+			wc_get_logger()->error( sprintf( 'Could not make the e-invoice for order %d: %s', $order->get_id(), $e->getMessage() ), array( 'source' => Storage::DIR ) );
+			/* translators: %s: the cause. */
+			return self::answer( 500, sprintf( __( 'The e-invoice could not be made: %s', 'performant-pdf-invoices' ), $e->getMessage() ) );
+		}
+
+		return array(
+			'status'  => 200,
+			'headers' => array(
+				'Content-Type'           => 'application/xml; charset=utf-8',
+				'Content-Disposition'    => 'attachment; filename="' . sanitize_file_name( $name ) . '"',
+				'X-Content-Type-Options' => 'nosniff',
+				'Cache-Control'          => 'private, no-store',
+			),
+			'body'    => $xml,
+		);
+	}
+
+	/**
 	 * Shop staff, or for the invoice the logged-in customer who placed the order. Guest orders and packing slips
 	 * are staff only.
 	 *
@@ -140,7 +185,7 @@ final class Download {
 		if ( current_user_can( 'edit_shop_orders' ) ) {
 			return true;
 		}
-		if ( 'invoice' !== $type ) {
+		if ( 'packing-slip' === $type ) {
 			return false;
 		}
 		$customer = $order->get_customer_id();
@@ -154,9 +199,9 @@ final class Download {
 	 * @param string    $type  The document type.
 	 */
 	private static function file_name( \WC_Order $order, string $type ): ?string {
-		if ( 'invoice' === $type ) {
+		if ( 'packing-slip' !== $type ) {
 			$record = Documents::get( $order );
-			return null === $record ? null : 'invoice-' . $record['formatted'] . '.pdf';
+			return null === $record ? null : 'invoice-' . $record['formatted'] . ( 'e-invoice' === $type ? '.xml' : '.pdf' );
 		}
 		return null === PackingSlips::get( $order ) ? null : 'packing-slip-' . $order->get_order_number() . '.pdf';
 	}

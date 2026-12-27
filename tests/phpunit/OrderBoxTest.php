@@ -107,12 +107,24 @@ class OrderBoxTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( $label, $html );
 		$this->assertStringContainsString( sprintf( '<a href="%s" target="_blank" rel="noopener">Download invoice (PDF)</a>', esc_url( Download::url( $intact, 'invoice' ) ) ), $html );
 		$this->assertStringNotContainsString( 'Record changed', $html );
+		$this->assertStringContainsString( sprintf( '<a href="%s">Download e-invoice (XML)</a>', esc_url( Download::url( $intact, 'e-invoice' ) ) ), $html );
+
+		$old    = $this->issued();
+		$record = Documents::get( $old );
+		unset( $record['data']['tax_summary'] );
+		$record['hash'] = hash( 'sha256', (string) wp_json_encode( $record['data'] ) );
+		$old->update_meta_data( Documents::META, $record );
+		$old->save();
+		$html = $this->render( $this->fresh( $old ) );
+		$this->assertStringContainsString( '<p>No e-invoice for invoices issued before version 0.2.</p>', $html );
+		$this->assertStringNotContainsString( 'e-invoice (XML)', $html );
 
 		$record = Documents::get( $changed );
 		$label  = sprintf( '<p>Invoice %s, %s</p>', $record['formatted'], wp_date( 'Y-m-d', (int) strtotime( $record['date'] ) ) );
 		$html   = $this->render( $changed );
 		$this->assertSame( $label . self::WARNING . self::NO_SLIP, $html );
 		$this->assertStringNotContainsString( '<a ', $html );
+		$this->assertStringNotContainsString( 'e-invoice', $html );
 
 		$this->assertSame( '<p>No invoice yet.</p>' . self::NO_SLIP, $this->render( $none ) );
 	}

@@ -79,6 +79,7 @@ test.describe( 'Invoice downloads', () => {
 				status: 'processing',
 				customer_id: users.customer.id,
 				billing: { first_name: 'Erika', last_name: 'Mustermann', country: 'DE', email: 'erika@example.com' },
+				line_items: [ { name: 'Notebook', quantity: 2, total: '20.00' } ],
 				fee_lines: [ { name: 'Consulting', total: '10.00' } ],
 			},
 		} ) ) as { id: number };
@@ -108,6 +109,18 @@ test.describe( 'Invoice downloads', () => {
 		await box.screenshot( { path: test.info().outputPath( 'order-box.png' ) } );
 
 		await expectInvoicePdf( await page.request.get( ( await link.getAttribute( 'href' ) )! ) );
+	} );
+
+	test( 'an administrator downloads the e-invoice from the order screen', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'admin.php', `page=wc-orders&action=edit&id=${ orderId }` );
+		const link = page.locator( '#perfpdf_documents' ).getByRole( 'link', { name: 'Download e-invoice (XML)' } );
+
+		const response = await page.request.get( ( await link.getAttribute( 'href' ) )! );
+
+		expect( response.status() ).toBe( 200 );
+		expect( response.headers()[ 'content-type' ] ).toBe( 'application/xml; charset=utf-8' );
+		expect( response.headers()[ 'content-disposition' ] ).toBe( 'attachment; filename="invoice-1.xml"' );
+		expect( await response.text() ).toMatch( /<cbc:ID>1<\/cbc:ID>/ );
 	} );
 
 	test( 'the customer downloads it from My Account; another customer is refused', async ( { browser, baseURL } ) => {
