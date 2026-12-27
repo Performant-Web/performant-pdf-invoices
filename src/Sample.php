@@ -49,26 +49,29 @@ final class Sample {
 		$subtotal = 0.0;
 		foreach ( self::LINES as $i => list( $name, $price, $quantity ) ) {
 			$lines[]   = array(
-				'name'     => $name,
-				'sku'      => 'SAMPLE-' . ( $i + 1 ),
-				'meta'     => 0 === $i ? self::META : array(),
-				'quantity' => $quantity,
-				'price'    => self::money( $price, $currency ),
-				'total'    => self::money( $price * $quantity, $currency ),
+				'name'      => $name,
+				'sku'       => 'SAMPLE-' . ( $i + 1 ),
+				'meta'      => 0 === $i ? self::META : array(),
+				'quantity'  => $quantity,
+				'price'     => self::money( $price, $currency ),
+				'total'     => self::money( $price * $quantity, $currency ),
+				'net'       => self::money( $price * $quantity, $currency ),
+				'tax'       => self::money( 0.0, $currency ),
+				'tax_rates' => array( '0' ),
 			);
 			$subtotal += $price * $quantity;
 		}
 		$total = self::money( $subtotal, $currency )['text'];
 
 		return array(
-			'version'  => DocumentData::VERSION,
-			'type'     => DocumentData::INVOICE,
-			'document' => array(
+			'version'     => DocumentData::VERSION,
+			'type'        => DocumentData::INVOICE,
+			'document'    => array(
 				'number' => self::NUMBER,
 				'date'   => $now,
 			),
-			'shop'     => Settings::shop(),
-			'order'    => array(
+			'shop'        => Settings::shop(),
+			'order'       => array(
 				'id'             => 0,
 				'number'         => self::NUMBER,
 				'date'           => $now,
@@ -77,21 +80,21 @@ final class Sample {
 				'payment_method' => __( 'Sample payment', 'performant-pdf-invoices' ),
 				'customer_note'  => '',
 			),
-			'billing'  => array(
+			'billing'     => array(
 				'name'    => self::CUSTOMER,
 				'company' => '',
 				'address' => $address,
 				'email'   => 'zoe@example.com',
 				'phone'   => '',
 			),
-			'shipping' => array(
+			'shipping'    => array(
 				'name'    => self::CUSTOMER,
 				'company' => '',
 				'address' => $address,
 				'method'  => __( 'Sample shipping', 'performant-pdf-invoices' ),
 			),
-			'lines'    => $lines,
-			'totals'   => array(
+			'lines'       => $lines,
+			'totals'      => array(
 				array(
 					'key'   => 'cart_subtotal',
 					'label' => __( 'Subtotal:', 'performant-pdf-invoices' ),
@@ -103,8 +106,25 @@ final class Sample {
 					'value' => $total,
 				),
 			),
-			'locale'   => get_locale(),
-			'rtl'      => self::site_is_rtl(),
+			'locale'      => get_locale(),
+			'rtl'         => self::site_is_rtl(),
+			// The sample is untaxed: one zero-rate row, so the keys a template reads are all present.
+			'amounts'     => array(
+				'subtotal' => self::money( $subtotal, $currency ),
+				'discount' => self::money( 0.0, $currency ),
+				'shipping' => self::money( 0.0, $currency ),
+				'fees'     => self::money( 0.0, $currency ),
+				'tax'      => self::money( 0.0, $currency ),
+				'total'    => self::money( $subtotal, $currency ),
+			),
+			'tax_summary' => array(
+				array(
+					'label' => __( 'Sample tax', 'performant-pdf-invoices' ),
+					'rate'  => '0',
+					'base'  => self::money( $subtotal, $currency ),
+					'tax'   => self::money( 0.0, $currency ),
+				),
+			),
 		);
 	}
 

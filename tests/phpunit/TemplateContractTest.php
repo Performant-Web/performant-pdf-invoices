@@ -54,6 +54,15 @@ class TemplateContractTest extends WP_UnitTestCase {
 		$this->assertCount( 5, $removed, implode( "\n", $removed ) );
 	}
 
+	public function test_a_removed_tax_summary_key_is_reported() {
+		$doc = $this->doc( $this->order(), DocumentData::INVOICE );
+		unset( $doc['tax_summary'][0]['rate'] );
+
+		$removed = self::removed( $this->contract()[ DocumentData::INVOICE ], self::paths( $doc ) );
+
+		$this->assertSame( array( 'Version-1 template key removed: tax_summary.*.rate. Keep it (Must never 3) or deprecate it for two majors.' ), $removed );
+	}
+
 	public function test_an_added_key_passes() {
 		$doc                    = $this->doc( $this->order(), DocumentData::INVOICE );
 		$doc['shop']['website'] = 'example.com';
@@ -161,6 +170,19 @@ class TemplateContractTest extends WP_UnitTestCase {
 	 * An order that fills every list: a line with a SKU and item meta, a shipping address and method, totals.
 	 */
 	private function order(): \WC_Order {
+		update_option( 'woocommerce_calc_taxes', 'yes' );
+		\WC_Tax::_insert_tax_rate(
+			array(
+				'tax_rate_country'  => 'DE',
+				'tax_rate'          => '19.0000',
+				'tax_rate_name'     => 'VAT',
+				'tax_rate_priority' => 1,
+				'tax_rate_compound' => 0,
+				'tax_rate_shipping' => 1,
+				'tax_rate_order'    => 1,
+				'tax_rate_class'    => '',
+			)
+		);
 		$mug = new \WC_Product_Simple();
 		$mug->set_props(
 			array(
