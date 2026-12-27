@@ -1,0 +1,34 @@
+Fixture Coffee Roasters
+12 Bean Street
+1011 AB Amsterdam
+Netherlands
+NL123456789B01
+Invoice
+Invoice number INV-0042
+Invoice date 2026-12-01
+Order number 1001
+Order date 2026-11-30
+Payment method Bank transfer
+BILL TO
+Ada Lovelace
+Analytical Engines Ltd
+1 Babbage Road
+London
+SW1A 1AA
+United Kingdom
+SHIP TO
+Ada Lovelace
+2 Difference Lane
+London
+SW1A 2AA
+United Kingdom
+Product Quantity Price Total
+Espresso beans 2 12,50 € 25,00 €
+Filter grinder
+Colour: Black
+Burr: Steel
+1 89,00 € 89,00 €
+Subtotal 114,00 €
+Shipping 5,00 € via Flat rate
+Total 119,00 € (includes 20,66 € VAT)
+Thank you for your order. Payment terms: 14 days.

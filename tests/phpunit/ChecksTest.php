@@ -184,6 +184,19 @@ class ChecksTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( WP_CONTENT_DIR, $slip['label'] . $slip['cause'] . $slip['fix'] );
 	}
 
+	public function test_a_version_1_invoice_override_without_the_tax_summary_still_passes() {
+		register_theme_directory( dirname( __DIR__ ) . '/fixtures/themes' );
+		search_theme_directories( true );
+		switch_theme( 'perfpdf-test-theme' );
+
+		$override = (string) file_get_contents( get_stylesheet_directory() . '/woocommerce/pdf/invoice.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertStringNotContainsString( 'tax_summary', $override );
+
+		$invoice = $this->check( 'template_invoice' );
+		$this->assertSame( Checks::PASS, $invoice['status'] );
+		$this->assertSame( '', $invoice['cause'] );
+	}
+
 	public function test_an_override_for_an_older_version_warns_and_a_newer_one_passes() {
 		$file = get_temp_dir() . 'perfpdf-old-invoice.php';
 		file_put_contents( $file, "<?php\n/**\n * An old override.\n *\n * @version 0\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents

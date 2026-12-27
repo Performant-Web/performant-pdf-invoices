@@ -36,7 +36,7 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 	th, td { vertical-align: top; text-align: left; padding: 0; }
 	[dir="rtl"] th, [dir="rtl"] td { text-align: right; }
 	h1 { font-size: 20pt; color: <?php echo esc_html( $perfpdf_accent ); ?>; margin: 0 0 6pt 0; }
-	h2 { font-size: 9pt; text-transform: uppercase; letter-spacing: 0.5pt; color: <?php echo esc_html( $perfpdf_accent ); ?>; margin: 0 0 4pt 0; }
+	h2 { font-size: 9pt; color: <?php echo esc_html( $perfpdf_accent ); ?>; margin: 0 0 4pt 0; }
 	.shop-name { font-size: 14pt; font-weight: bold; margin: 0 0 4pt 0; }
 	.logo { max-width: 180pt; max-height: 70pt; margin: 0 0 4pt 0; }
 	.muted { color: #666666; }
@@ -54,6 +54,13 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 	.totals th { font-weight: normal; padding: 3pt 4pt; }
 	.totals td { padding: 3pt 4pt; }
 	.totals .order_total th, .totals .order_total td { font-weight: bold; border-top: 1pt solid #222222; }
+	.tax-summary { margin: 14pt 0 0 0; }
+	.tax-summary caption { text-align: left; font-size: 9pt; font-weight: bold; color: <?php echo esc_html( $perfpdf_accent ); ?>; padding: 0 0 4pt 0; }
+	[dir="rtl"] .tax-summary caption { text-align: right; }
+	.tax-summary th { border-bottom: 1pt solid #dddddd; padding: 3pt 4pt; font-size: 8.5pt; font-weight: normal; color: #666666; }
+	.tax-summary td { border-bottom: 0.5pt solid #eeeeee; padding: 3pt 4pt; font-size: 9pt; }
+	.tax-summary .num { text-align: right; white-space: nowrap; }
+	[dir="rtl"] .tax-summary .num { text-align: left; }
 	.footer { margin: 24pt 0 0 0; padding: 8pt 0 0 0; border-top: 0.5pt solid #dddddd; font-size: 8.5pt; color: #666666; }
 </style>
 </head>
@@ -136,6 +143,31 @@ $perfpdf_accent = $perfpdf_accent ? $perfpdf_accent : '#333333';
 		</tr>
 	<?php endforeach; ?>
 </table>
+
+<?php // Printed from the issue-time record only; a record from before v0.2 has no key and a tax-free order an empty list. ?>
+<?php if ( ! empty( $doc['tax_summary'] ) ) : ?>
+	<table class="tax-summary">
+		<caption><?php esc_html_e( 'Tax summary', 'performant-pdf-invoices' ); ?></caption>
+		<thead>
+			<tr>
+				<th scope="col"><?php esc_html_e( 'Tax', 'performant-pdf-invoices' ); ?></th>
+				<th scope="col" class="num"><?php esc_html_e( 'Rate', 'performant-pdf-invoices' ); ?></th>
+				<th scope="col" class="num"><?php esc_html_e( 'Taxable amount', 'performant-pdf-invoices' ); ?></th>
+				<th scope="col" class="num"><?php esc_html_e( 'Tax amount', 'performant-pdf-invoices' ); ?></th>
+			</tr>
+		</thead>
+		<tbody>
+			<?php foreach ( (array) $doc['tax_summary'] as $perfpdf_tax ) : ?>
+				<tr>
+					<td><?php echo esc_html( $perfpdf_tax['label'] ); ?></td>
+					<td class="num"><?php echo esc_html( $perfpdf_tax['rate'] . '%' ); ?></td>
+					<td class="num"><?php echo esc_html( $perfpdf_tax['base']['text'] ); ?></td>
+					<td class="num"><?php echo esc_html( $perfpdf_tax['tax']['text'] ); ?></td>
+				</tr>
+			<?php endforeach; ?>
+		</tbody>
+	</table>
+<?php endif; ?>
 
 <?php if ( '' !== $doc['shop']['footer'] ) : ?>
 	<div class="footer"><?php echo nl2br( esc_html( $doc['shop']['footer'] ) ); ?></div>
