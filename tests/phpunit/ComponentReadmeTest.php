@@ -25,6 +25,7 @@ class ComponentReadmeTest extends WP_UnitTestCase {
 			'src/Admin'       => array( 'Admin' ),
 			'src/Diagnostics' => array( 'Diagnostics' ),
 			'src/Emails'      => array( 'Emails' ),
+			'src/Einvoice'    => array( 'Einvoice' ),
 		);
 	}
 

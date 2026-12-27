@@ -100,6 +100,7 @@ Against **PDF Invoices & Packing Slips for WooCommerce**, free:
 - Order status changes, in any request, the one that places the order included (Mike, 2026-12-15, on #24): the packing-slip record costs at most one read of `perfpdf_settings` and one order-meta write, and no PDF code. CI's budget step measures page loads only, so `tests/phpunit/PlaceOrderBudgetTest.php` counts this for an order placed through WooCommerce's checkout.
 - Generation: a typical 10-line invoice under 300 ms and under 32 MB peak on the most-common image; a 200-line order under 3 s.
 - Generation, CJK: a 10-line invoice with Chinese, Japanese or Korean text loads the bundled Droid Sans Fallback (3.4 MB font, 33k-line metrics file), so its budget is under 600 ms and under 48 MB peak (measured 393 ms and 42 MB on the dev image, 2026-12-16; Mike approved a separate CJK budget, measured by the developer, on #29). Documents without CJK text never load that font and keep the 300 ms / 32 MB figures. `tests/phpunit/PrintBudgetTest.php` asserts both.
+- E-invoice (F10): `UblInvoice::xml()` of a 10-line invoice under 100 ms and 8 MB peak, a 200-line one under 1 s (median of 5 builds; `tests/phpunit/EinvoiceBudgetTest.php`; measured on the dev image, 2026-12-27: 10 lines 0.4 ms median and under 1 MB peak, 200 lines 4.9 ms median; #216).
 - Orders list with bulk actions: +2 queries or fewer.
 
 ## 9. Compatibility and tests
@@ -138,6 +139,8 @@ Written from the items §4 and §6 mark **later**. The v0.1 text above is unchan
 ### Components (**v0.2**; one class per file, one job, as §7)
 - `TaxSummary`: `TaxSummary::from_order( $order )` returns the tax rows for the snapshot; no hooks, no PDF code.
 - `Einvoice\UblInvoice`: `UblInvoice::xml( $record )` builds UBL 2.1 from a record's snapshot alone (never the live order) with `DOMDocument` (the `dom` extension §7 Checks already requires); throws `EinvoiceUnavailable` for a record it cannot describe.
+- `Einvoice\UblBuilder`: writes the `cac:` and `cbc:` elements for `UblInvoice` (internal to it).
+- `Einvoice\EinvoiceUnavailable`: thrown by `UblInvoice::xml()` for a record issued before v0.2.
 - `Einvoice\UblRules`: the checks a built document must pass before it is served (required parts present, totals add up).
 - `Einvoice\EinvoiceAttachment`: attaches the XML to the invoice email (F11), through `Automation`'s attachment path, hooked in the same requests as `Automation`.
 - Changed, not new: `Download` serves `type=e-invoice`; `Admin\OrderBox` shows its link; `Admin\SettingsScreen` and `Settings` get one choice; `Checks` gets one check. `DocumentData` gains one key (below).
@@ -191,4 +194,4 @@ Visual regression gains one fixture with a two-rate tax summary; the pain suite 
 
 ### Open questions
 - Answered: the snapshot carries `order.currency`; invoices also get `lines.*.net`, `lines.*.tax`, `lines.*.tax_rates`, `amounts` (subtotal, discount, shipping, fees, tax, total) and `tax_summary` (`[]` when untaxed; absent on invoices issued before v0.2) as additive keys.
-- Which UBL 2.1 customisation and profile identifiers the file declares: not decided here; the F10 issue takes them from the published UBL 2.1 specification and writes them into this section.
+- Answered (#216): the file declares no `cbc:CustomizationID` or `cbc:ProfileID` (optional in UBL 2.1's `Invoice`, which defines no value for them), and no `TaxCategory/cbc:ID`. EN 16931 and Peppol BIS 3.0 customisations belong to the Peppol profile (#212).

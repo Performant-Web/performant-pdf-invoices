@@ -184,6 +184,7 @@ Performant PDF Invoices stores the records below on your site and sends nothing 
 
 = 0.1.0 =
 * In development.
+* E-invoice, first part: the code that builds an issued invoice as a UBL 2.1 XML file from the record kept at issue time, and the checks it must pass. Nothing sends or offers it yet.
 * Invoices show a "Tax summary" table after the totals: per tax rate, its label, the rate, the taxable amount and the tax, as stored when the invoice was issued. Invoices issued before it, tax-free orders and theme templates that don't print it look as before.
 * With WooCommerce 11.4 the shop's front-end pages again make no extra database query because of this plugin: the HPOS and block-checkout compatibility notes WooCommerce reads in the admin, from the command line and over the REST API are no longer made on page loads, where it never reads them.
 * Uninstall also removes the recent print times that decide when checkout invoices are made in the background.
