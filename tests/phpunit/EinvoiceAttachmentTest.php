@@ -155,16 +155,32 @@ class EinvoiceAttachmentTest extends WP_UnitTestCase {
 		);
 	}
 
-	public function test_with_the_setting_off_the_email_carries_the_pdf_only_and_loads_no_other_einvoice_file() {
+	public function test_with_the_setting_off_the_email_carries_the_pdf_only() {
 		$this->order()->update_status( 'processing' );
 
 		$this->assertSame( array( 'invoice-1.pdf' ), $this->mails[0]['names'] );
-		$einvoice_files = static fn(): array => array_values( array_filter( get_included_files(), static fn( $f ) => str_contains( $f, '/src/Einvoice/' ) ) );
-		$before         = $einvoice_files();
+	}
 
-		$this->fresh_email( $this->order() );
+	public function test_with_the_setting_off_the_processing_email_loads_no_other_einvoice_file() {
+		// A fresh process, because this one has loaded Einvoice files already. set_up()'s option delete holds a row
+		// lock the worker would wait on, so the suite's transaction is restarted first.
+		global $wpdb;
+		$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$config = ( getenv( 'WP_TESTS_DIR' ) ? getenv( 'WP_TESTS_DIR' ) : '/wordpress-phpunit' ) . '/wp-tests-config.php';
+		$cmd    = array( PHP_BINARY, __DIR__ . '/fixtures/einvoice-email-worker.php', $config, $wpdb->prefix, is_multisite() ? '1' : '0' );
+		$io     = array(
+			1 => array( 'pipe', 'w' ),
+			2 => array( 'pipe', 'w' ),
+		);
+		$pipes  = array();
+		$proc   = proc_open( $cmd, $io, $pipes ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- a fresh process is the point.
+		$this->assertIsResource( $proc );
+		$out = (string) stream_get_contents( $pipes[1] );
+		$err = (string) stream_get_contents( $pipes[2] );
+		$this->assertSame( 0, proc_close( $proc ), $err . $out );
 
-		$this->assertSame( $before, $einvoice_files(), 'No other Einvoice file loaded by the processing email.' );
+		$this->assertSame( "MAIL invoice-1.pdf\nEINVOICE EinvoiceAttachment.php", trim( $out ), $err );
 	}
 
 	public function test_a_failing_build_sends_the_pdf_only_logs_once_and_notes_the_cause() {
@@ -191,7 +207,8 @@ class EinvoiceAttachmentTest extends WP_UnitTestCase {
 
 		$this->assertCount( 1, $this->mails );
 		$this->assertSame( array( 'invoice-1.pdf' ), $this->mails[0]['names'] );
-		$this->assertCount( 1, array_unique( $logged ) ); // The logger filter runs once per handler.
+		// WC_Logger::log() applies woocommerce_logger_log_message once per handler (class-wc-logger.php, the foreach over get_handlers() before apply_filters), and this stack has two: one error() call gives two filter calls with the same text.
+		$this->assertCount( 1, array_unique( $logged ) );
 		$this->assertNotEmpty( preg_grep( '/^E-invoice not attached: /', $this->notes( $order ) ) );
 	}
 
