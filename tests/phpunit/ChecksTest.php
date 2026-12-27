@@ -79,7 +79,7 @@ class ChecksTest extends WP_UnitTestCase {
 	public function test_on_a_healthy_site_every_check_passes_in_order() {
 		$results = Checks::run();
 
-		$this->assertSame( array( 'sequence_table', 'documents_folder', 'folder_protected', 'php_extensions', 'records_intact', 'template_invoice', 'template_packing_slip' ), array_column( $results, 'id' ) );
+		$this->assertSame( array( 'sequence_table', 'documents_folder', 'folder_protected', 'php_extensions', 'einvoice_ready', 'records_intact', 'template_invoice', 'template_packing_slip' ), array_column( $results, 'id' ) );
 		foreach ( $results as $result ) {
 			$this->assertSame( Checks::PASS, $result['status'], $result['id'] . ': ' . $result['cause'] );
 			$this->assertSame( '', $result['cause'] );
@@ -112,7 +112,7 @@ class ChecksTest extends WP_UnitTestCase {
 
 		$ids = array_column( Checks::run(), 'id' );
 
-		$this->assertSame( array( 'sequence_table', 'php_extensions', 'records_intact', 'template_invoice', 'template_packing_slip' ), $ids );
+		$this->assertSame( array( 'sequence_table', 'php_extensions', 'einvoice_ready', 'records_intact', 'template_invoice', 'template_packing_slip' ), $ids );
 	}
 
 	public function test_a_lost_htaccess_is_a_warning() {
@@ -158,6 +158,19 @@ class ChecksTest extends WP_UnitTestCase {
 		$this->assertSame( 'Ask your host to enable the PHP gd extension.', $gd['fix'] );
 
 		$this->assertSame( Checks::PASS, Checks::php_extensions( $without() )['status'] );
+	}
+
+	public function test_einvoice_ready_warns_without_the_dom_extension_and_passes_with_it() {
+		$without = static fn( string ...$missing ): callable => static fn( string $name ): bool => ! in_array( $name, $missing, true );
+
+		$this->assertSame( Checks::PASS, Checks::einvoice_ready( $without() )['status'] );
+		$this->assertSame( '', Checks::einvoice_ready( $without() )['cause'] );
+
+		$dom = Checks::einvoice_ready( $without( 'dom' ) );
+		$this->assertSame( Checks::WARN, $dom['status'] );
+		$this->assertSame( 'The PHP dom extension is missing, and e-invoices (XML) need it.', $dom['cause'] );
+		$this->assertSame( 'Ask your host to enable PHP’s dom extension.', $dom['fix'] );
+		$this->assertSame( Checks::FAIL, Checks::php_extensions( $without( 'dom' ) )['status'] );
 	}
 
 	public function test_without_an_override_the_plugin_templates_pass() {
@@ -241,7 +254,7 @@ class ChecksTest extends WP_UnitTestCase {
 
 		$this->assertStringNotContainsString( 'All checks passed.', $html );
 		$this->assertStringContainsString( '<table class="widefat striped perfpdf-checks">', $html );
-		$this->assertSame( 7, substr_count( $html, '<th scope="row">' ) );
+		$this->assertSame( 8, substr_count( $html, '<th scope="row">' ) );
 		$this->assertStringContainsString( '<span class="dashicons dashicons-warning" aria-hidden="true"></span> Warning', $html );
 		$this->assertStringContainsString( '<p>Fix: Download any invoice once to have them written again.</p>', $html );
 	}

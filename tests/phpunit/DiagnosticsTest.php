@@ -144,6 +144,26 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Recent print median: 210 ms', $text );
 	}
 
+	public function test_the_e_invoice_attachment_line_follows_background_pdfs() {
+		update_option(
+			Settings::OPTION,
+			array(
+				'background_invoices' => false,
+				'attach_einvoice'     => false,
+			)
+		);
+		$this->assertStringContainsString( "Background PDFs: off\nE-invoice attachment: off", Diagnostics::text() );
+
+		update_option(
+			Settings::OPTION,
+			array(
+				'background_invoices' => false,
+				'attach_einvoice'     => true,
+			)
+		);
+		$this->assertStringContainsString( "Background PDFs: off\nE-invoice attachment: on", Diagnostics::text() );
+	}
+
 	public function test_problems_are_exactly_the_causes_of_the_checks_that_did_not_pass() {
 		$this->requires_woocommerce();
 		$order  = $this->order( 'anna@example.com' );
