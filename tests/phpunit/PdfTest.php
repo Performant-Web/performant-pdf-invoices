@@ -192,7 +192,7 @@ class PdfTest extends WP_UnitTestCase {
 		$this->assertSame( $wanted, $raised, 'The limit was not raised through perfpdf_memory_limit.' );
 	}
 
-	public function test_a_front_page_load_does_not_load_the_libraries() {
+	public function test_a_front_page_load_does_not_load_the_libraries_or_an_einvoice_file() {
 		// A separate process, because this one may already have made a PDF (SPEC Must never 6).
 		global $wpdb;
 		$config = ( getenv( 'WP_TESTS_DIR' ) ? getenv( 'WP_TESTS_DIR' ) : '/wordpress-phpunit' ) . '/wp-tests-config.php';
@@ -208,6 +208,6 @@ class PdfTest extends WP_UnitTestCase {
 		$err = (string) stream_get_contents( $pipes[2] );
 		$this->assertSame( 0, proc_close( $proc ), $err . $out );
 
-		$this->assertSame( "booted: yes\nfront page: yes\nlibraries: no", trim( $out ), $err );
+		$this->assertSame( "booted: yes\nfront page: yes\neinvoice: \nlibraries: no", trim( $out ), $err );
 	}
 }

@@ -70,4 +70,5 @@ require ABSPATH . WPINC . '/template-loader.php';
 ob_end_clean();
 
 echo 'front page: ', ( did_action( 'template_redirect' ) && is_front_page() ) ? 'yes' : 'no', "\n";
+echo 'einvoice: ', implode( ',', array_map( 'basename', array_filter( get_included_files(), static fn( $f ) => str_contains( $f, '/src/Einvoice/' ) ) ) ), "\n";
 echo 'libraries: ', in_array( realpath( dirname( __DIR__, 3 ) . '/vendor-prefixed/autoload.php' ), array_map( 'realpath', get_included_files() ), true ) ? 'yes' : 'no', "\n";
