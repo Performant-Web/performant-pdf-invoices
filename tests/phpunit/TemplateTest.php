@@ -204,4 +204,79 @@ class TemplateTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'src="' . esc_attr( (string) get_attached_file( $attachment_id ) ) . '"', $html );
 		$this->assertDoesNotMatchRegularExpression( '#https?://#i', $html );
 	}
+
+	/**
+	 * The tax summary prints after the totals as a table with a caption, four column headings and the stored rows.
+	 */
+	public function test_tax_summary_table_follows_the_totals(): void {
+		$html = Template::html( $this->fixture( 'invoice-tax-summary' ) );
+
+		$dom      = new DOMDocument();
+		$previous = libxml_use_internal_errors( true );
+		$dom->loadHTML( $html );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+		$xpath = new DOMXPath( $dom );
+
+		$this->assertSame( 1, $xpath->query( '//table[@class="totals"]/following-sibling::table[@class="tax-summary"]' )->length );
+		$this->assertSame( array( 'Tax summary' ), $this->texts( $xpath, '//table[@class="tax-summary"]/caption' ) );
+		$this->assertSame( array( 'Tax', 'Rate', 'Taxable amount', 'Tax amount' ), $this->texts( $xpath, '//table[@class="tax-summary"]/thead/tr/th[@scope="col"]' ) );
+
+		$rows = array();
+		foreach ( $xpath->query( '//table[@class="tax-summary"]/tbody/tr' ) as $tr ) {
+			$rows[] = $this->texts( $xpath, 'td', $tr );
+		}
+		$this->assertSame(
+			array(
+				array( 'GST', '5%', '25,00 €', '1,25 €' ),
+				array( 'HST', '13%', '94,00 €', '12,22 €' ),
+			),
+			$rows
+		);
+	}
+
+	/**
+	 * A record from before v0.2 (no key) and a tax-free order (an empty list) print no tax summary.
+	 */
+	public function test_no_tax_summary_without_rows(): void {
+		$doc = $this->fixture( 'invoice-tax-summary' );
+
+		$doc['tax_summary'] = array();
+		$this->assertStringNotContainsString( '<table class="tax-summary"', Template::html( $doc ) );
+
+		unset( $doc['tax_summary'] );
+		$this->assertStringNotContainsString( '<table class="tax-summary"', Template::html( $doc ) );
+		$this->assertStringNotContainsString( '<table class="tax-summary"', Template::html( $this->fixture( 'invoice' ) ) );
+	}
+
+	/**
+	 * A version-1 theme override that doesn't read the key prints without the table.
+	 */
+	public function test_a_theme_override_prints_without_the_tax_summary(): void {
+		register_theme_directory( dirname( __DIR__ ) . '/fixtures/themes' );
+		search_theme_directories( true );
+		switch_theme( 'perfpdf-test-theme' );
+
+		$html = Template::html( $this->fixture( 'invoice-tax-summary' ) );
+
+		$this->assertStringContainsString( 'THEME OVERRIDE INV-0042', $html );
+		$this->assertStringNotContainsString( '<table class="tax-summary"', $html );
+		$this->assertStringNotContainsString( 'Tax summary', $html );
+	}
+
+	/**
+	 * The trimmed text of each node an XPath query finds.
+	 *
+	 * @param DOMXPath     $xpath   The document's XPath.
+	 * @param string       $query   The query.
+	 * @param DOMNode|null $context The node to query from.
+	 * @return string[]
+	 */
+	private function texts( DOMXPath $xpath, string $query, ?DOMNode $context = null ): array {
+		$texts = array();
+		foreach ( $xpath->query( $query, $context ) as $node ) {
+			$texts[] = trim( $node->textContent ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+		}
+		return $texts;
+	}
 }
