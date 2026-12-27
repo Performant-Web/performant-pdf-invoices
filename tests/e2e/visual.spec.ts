@@ -67,7 +67,7 @@ test.describe( 'Printed documents look the same', () => {
 		}
 	} );
 
-	for ( const name of [ 'invoice-a4', 'invoice-letter', 'packing-slip-a4', 'invoice-10-lines' ] ) {
+	for ( const name of [ 'invoice-a4', 'invoice-letter', 'packing-slip-a4', 'invoice-10-lines', 'invoice-tax-summary' ] ) {
 		test( `${ name }: one page, as the reference`, () => {
 			const images = pages( path.join( folder, `${ name }.pdf` ) );
 			expect( images ).toHaveLength( 1 );
