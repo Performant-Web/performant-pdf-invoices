@@ -227,20 +227,18 @@ class DocumentDataTest extends WP_UnitTestCase {
 	 * A tax summary that throws is left out and logged once, and the rest of the snapshot is unchanged.
 	 */
 	public function test_a_failing_tax_summary_is_logged_and_issuing_goes_on() {
-		$logger = new class() extends \WC_Logger {
-			/**
-			 * The log lines, as source and message.
-			 *
-			 * @var string[]
-			 */
-			public array $lines = array();
-
-			// phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames
-			public function log( $level, $message, $context = array() ) {
-				$this->lines[] = $context['source'] . ': ' . $message;
-			}
-		};
-		add_filter( 'woocommerce_logging_class', static fn() => $logger );
+		// A filter, not a logger object: wc_get_logger() would keep that object for the rest of the run.
+		$lines = array();
+		add_filter(
+			'woocommerce_logger_log_message',
+			static function ( $message, $level, $context, $handler ) use ( &$lines ) {
+				// The filter runs once per log handler: count what each handler was given.
+				$lines[ spl_object_id( $handler ) ][] = ( $context['source'] ?? '' ) . ': ' . $message;
+				return null;
+			},
+			10,
+			4
+		);
 		TaxSummary::$fail_with = new \RuntimeException( 'boom' );
 		$order                 = $this->full_order();
 		try {
@@ -251,7 +249,8 @@ class DocumentDataTest extends WP_UnitTestCase {
 
 		$this->assertArrayNotHasKey( 'tax_summary', $data );
 		$this->assertArrayHasKey( 'amounts', $data );
-		$this->assertSame( array( 'performant-pdf-invoices: Order ' . $order->get_id() . ': tax summary not built: boom' ), $logger->lines );
+		$this->assertSame( array( 'performant-pdf-invoices: Order ' . $order->get_id() . ': tax summary not built: boom' ), current( $lines ) );
+		$this->assertSame( array( current( $lines ) ), array_values( array_unique( $lines, SORT_REGULAR ) ) );
 	}
 
 	public function test_the_snapshot_survives_a_json_round_trip() {

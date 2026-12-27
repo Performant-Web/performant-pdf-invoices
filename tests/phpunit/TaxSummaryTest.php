@@ -7,6 +7,7 @@
 
 namespace Performant\PdfInvoices\Tests;
 
+use Performant\PdfInvoices\Settings;
 use Performant\PdfInvoices\TaxSummary;
 use WP_UnitTestCase;
 
@@ -20,6 +21,8 @@ class TaxSummaryTest extends WP_UnitTestCase {
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			$this->markTestSkipped( 'WooCommerce is not installed in this test environment.' );
 		}
+		// No automatic invoice (Automation): issuing commits, and this test's orders live only in its transaction.
+		update_option( Settings::OPTION, array( 'invoice_statuses' => array() ) );
 		// Rates from another test's transaction can linger in WooCommerce's cache.
 		global $wpdb;
 		$wpdb->query( "DELETE FROM {$wpdb->prefix}woocommerce_tax_rates" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
