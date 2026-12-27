@@ -19,6 +19,7 @@ is in [`Diagnostics/`](Diagnostics/README.md).
 | `SequenceUnavailable` | Thrown when the numbering table is missing, so nothing is issued | (exception) | `SequenceTest` |
 | `NumberFormat` | Prints a number with prefix, suffix, padding and date tokens; names the sequence | `format()`, `sequence_name()` | `NumberFormatTest` |
 | `DocumentData` | The version-1 snapshot of an order that templates read (`perfpdf_document_data`) | `from_order()` | `DocumentDataTest`, `TemplateContractTest` |
+| `TaxSummary` | The invoice's tax rows per rate, from the order as issued (no PDF code) | `from_order()`, `line_rates()` | `TaxSummaryTest`, `DocumentDataTest` |
 | `Template` | Builds the HTML from the snapshot alone; finds theme overrides (`perfpdf_template_path`) | `html()`, `path()`, `version()` | `TemplateTest`, `TemplateContractTest` |
 | `Pdf` | The only code that loads Dompdf; HTML to PDF bytes | `render()`, `last_stats()` | `PdfTest`, `PdfMetadataTest`, `PrintQualityTest`; e2e `visual` |
 | `PdfFailed` | Thrown by `Pdf::render()`, the engine's error as `previous` | (exception) | `PdfTest` |

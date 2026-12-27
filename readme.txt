@@ -126,6 +126,9 @@ Version-1 keys of the invoice (`*` stands for each item of a list):
 * `shipping.name`, `shipping.company`, `shipping.address.*`, `shipping.method`
 * `lines.*.name`, `lines.*.sku`, `lines.*.quantity`, `lines.*.price.amount`, `lines.*.price.text`, `lines.*.total.amount`, `lines.*.total.text`, `lines.*.meta.*.label`, `lines.*.meta.*.value`
 * `totals.*.key`, `totals.*.label`, `totals.*.value`
+* `lines.*.net.amount`, `lines.*.net.text`, `lines.*.tax.amount`, `lines.*.tax.text`, `lines.*.tax_rates.*`
+* `amounts.subtotal.amount`, `amounts.subtotal.text`, `amounts.discount.amount`, `amounts.discount.text`, `amounts.shipping.amount`, `amounts.shipping.text`, `amounts.fees.amount`, `amounts.fees.text`, `amounts.tax.amount`, `amounts.tax.text`, `amounts.total.amount`, `amounts.total.text`
+* `tax_summary.*.label`, `tax_summary.*.rate`, `tax_summary.*.base.amount`, `tax_summary.*.base.text`, `tax_summary.*.tax.amount`, `tax_summary.*.tax.text` (absent on invoices issued before this version)
 
 Version-1 keys of the packing slip, which has no amounts:
 

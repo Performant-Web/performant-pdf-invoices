@@ -55,6 +55,13 @@ final class DocumentData {
 			'locale'   => get_locale(),
 			'rtl'      => self::site_is_rtl(),
 		);
+		if ( $amounts ) {
+			$data['amounts'] = self::amounts( $order );
+			$summary         = self::tax_summary( $order );
+			if ( null !== $summary ) {
+				$data['tax_summary'] = $summary;
+			}
+		}
 
 		/**
 		 * Filters the snapshot a document is built from, before it is stored.
@@ -175,6 +182,10 @@ final class DocumentData {
 			if ( $amounts ) {
 				$line['price'] = self::money( (float) $order->get_item_subtotal( $item, $incl, false ), $currency );
 				$line['total'] = self::money( (float) $order->get_line_subtotal( $item, $incl, false ), $currency );
+				$line['net']   = self::money( (float) $order->get_line_subtotal( $item, false, false ), $currency );
+				$line['tax']   = self::money( (float) $item->get_subtotal_tax(), $currency );
+
+				$line['tax_rates'] = TaxSummary::line_rates( $order, $item );
 			}
 			$lines[] = $line;
 		}
@@ -218,13 +229,49 @@ final class DocumentData {
 	}
 
 	/**
+	 * The amounts as decimals, net figures first, for e-invoices (F10).
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return array<string, array{amount: string, text: string}>
+	 */
+	private static function amounts( \WC_Order $order ): array {
+		$currency = $order->get_currency();
+		return array(
+			'subtotal' => self::money( (float) $order->get_subtotal(), $currency ),
+			'discount' => self::money( (float) $order->get_discount_total(), $currency ),
+			'shipping' => self::money( (float) $order->get_shipping_total(), $currency ),
+			'fees'     => self::money( (float) $order->get_total_fees(), $currency ),
+			'tax'      => self::money( (float) $order->get_total_tax(), $currency ),
+			'total'    => self::money( (float) $order->get_total(), $currency ),
+		);
+	}
+
+	/**
+	 * The tax summary, or null (and one log line) when it could not be built: issuing goes on (SPEC §5.2, §5.5).
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return list<array<string, mixed>>|null
+	 */
+	private static function tax_summary( \WC_Order $order ): ?array {
+		try {
+			return TaxSummary::from_order( $order );
+		} catch ( \Throwable $e ) {
+			wc_get_logger()->error(
+				sprintf( 'Order %d: tax summary not built: %s', $order->get_id(), $e->getMessage() ),
+				array( 'source' => 'performant-pdf-invoices' )
+			);
+			return null;
+		}
+	}
+
+	/**
 	 * A money value: the raw decimal string, and the text WooCommerce formats for the currency.
 	 *
 	 * @param float  $amount   The amount.
 	 * @param string $currency Currency code.
 	 * @return array{amount: string, text: string}
 	 */
-	private static function money( float $amount, string $currency ): array {
+	public static function money( float $amount, string $currency ): array {
 		return array(
 			'amount' => (string) wc_format_decimal( $amount, wc_get_price_decimals() ),
 			'text'   => self::plain( wc_price( $amount, array( 'currency' => $currency ) ) ),

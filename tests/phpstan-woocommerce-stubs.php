@@ -23,11 +23,30 @@ namespace {
 		public function get_id() {}
 		/** @return string */
 		public function get_name( string $context = 'view' ) {}
+		/** @return string */
+		public function get_total( string $context = 'view' ) {}
+		/** @return array{total: array<int|string, string>, subtotal?: array<int|string, string>} */
+		public function get_taxes( string $context = 'view' ) {}
 		/** @return array<string, object{key: string, value: mixed, display_key: string, display_value: string}> */
 		public function get_formatted_meta_data( string $hideprefix = '_', bool $include_all = false ) {}
 	}
 
+	class WC_Order_Item_Tax extends WC_Order_Item {
+		/** @return int */
+		public function get_rate_id( string $context = 'view' ) {}
+		/** @return string */
+		public function get_label( string $context = 'view' ) {}
+		/** @return float|null */
+		public function get_rate_percent( string $context = 'view' ) {}
+		/** @return string */
+		public function get_tax_total( string $context = 'view' ) {}
+		/** @return string */
+		public function get_shipping_tax_total( string $context = 'view' ) {}
+	}
+
 	class WC_Order_Item_Product extends WC_Order_Item {
+		/** @return string */
+		public function get_subtotal_tax( string $context = 'view' ) {}
 		/** @return WC_Product|false|null */
 		public function get_product() {}
 		/** @return int|float */
@@ -109,6 +128,16 @@ namespace {
 		public function get_total( string $context = 'view' ) {}
 		/** @return float */
 		public function get_total_refunded() {}
+		/** @return string */
+		public function get_subtotal() {}
+		/** @return string */
+		public function get_discount_total( string $context = 'view' ) {}
+		/** @return string */
+		public function get_shipping_total( string $context = 'view' ) {}
+		/** @return float */
+		public function get_total_fees() {}
+		/** @return string */
+		public function get_total_tax( string $context = 'view' ) {}
 	}
 
 	class WC_Order_Refund {
