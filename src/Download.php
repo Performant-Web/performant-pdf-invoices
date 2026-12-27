@@ -139,7 +139,6 @@ final class Download {
 	 * @param \WC_Order $order The order, which has an invoice.
 	 * @param string    $name  The file name.
 	 * @return array{status: int, headers: array<string, string>, body: string}
-	 * @throws \RuntimeException Never: it is raised and caught inside, when a rule of the e-invoice fails.
 	 */
 	private static function einvoice( \WC_Order $order, string $name ): array {
 		$record = (array) Documents::get( $order );
@@ -150,15 +149,13 @@ final class Download {
 		try {
 			$xml      = Einvoice\UblInvoice::xml( $record );
 			$failures = Einvoice\UblRules::check( $xml );
-			if ( array() !== $failures ) {
-				throw new \RuntimeException( implode( '; ', $failures ) );
-			}
 		} catch ( Einvoice\EinvoiceUnavailable $e ) {
 			return self::answer( 404, __( 'This invoice was issued before version 0.2, so it has no e-invoice.', 'performant-pdf-invoices' ) );
 		} catch ( \Throwable $e ) {
-			wc_get_logger()->error( sprintf( 'Could not make the e-invoice for order %d: %s', $order->get_id(), $e->getMessage() ), array( 'source' => Storage::DIR ) );
-			/* translators: %s: the cause. */
-			return self::answer( 500, sprintf( __( 'The e-invoice could not be made: %s', 'performant-pdf-invoices' ), $e->getMessage() ) );
+			return self::einvoice_failed( $order, $e->getMessage() );
+		}
+		if ( array() !== $failures ) {
+			return self::einvoice_failed( $order, implode( '; ', $failures ) );
 		}
 
 		return array(
@@ -214,6 +211,19 @@ final class Download {
 	 */
 	private static function nonce_action( int $order_id, string $type ): string {
 		return self::ACTION . '_' . $order_id . '_' . $type;
+	}
+
+	/**
+	 * A failed e-invoice: logged once for the site's staff, and a 500 for the requester. No order note.
+	 *
+	 * @param \WC_Order $order The order.
+	 * @param string    $cause Why the XML could not be made.
+	 * @return array{status: int, headers: array<string, string>, body: string}
+	 */
+	private static function einvoice_failed( \WC_Order $order, string $cause ): array {
+		wc_get_logger()->error( sprintf( 'Could not make the e-invoice for order %d: %s', $order->get_id(), $cause ), array( 'source' => Storage::DIR ) );
+		/* translators: %s: the cause. */
+		return self::answer( 500, sprintf( __( 'The e-invoice could not be made: %s', 'performant-pdf-invoices' ), $cause ) );
 	}
 
 	/**
