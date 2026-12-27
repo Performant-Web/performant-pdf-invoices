@@ -200,6 +200,106 @@ class DownloadTest extends WP_UnitTestCase {
 		$this->assertSame( 'This order has no invoice yet.', $response['body'] );
 	}
 
+	public function test_the_e_invoice_is_served_to_staff_and_the_customer_with_exact_headers() {
+		$order = $this->issued_order();
+		$xml   = \Performant\PdfInvoices\Einvoice\UblInvoice::xml( Documents::get( $order ) );
+
+		foreach ( array( 'administrator', 'shop_manager', 'customer' ) as $who ) {
+			wp_set_current_user( self::$users[ $who ] );
+			$response = $this->ask( $order, 'e-invoice' );
+
+			$this->assertSame( 200, $response['status'], $who );
+			$this->assertSame(
+				array(
+					'Content-Type'           => 'application/xml; charset=utf-8',
+					'Content-Disposition'    => 'attachment; filename="invoice-1.xml"',
+					'X-Content-Type-Options' => 'nosniff',
+					'Cache-Control'          => 'private, no-store',
+				),
+				$response['headers']
+			);
+			$this->assertSame( $xml, $response['body'] );
+			$this->assertSame( $response['body'], $this->ask( $order, 'e-invoice' )['body'] );
+		}
+	}
+
+	public function test_the_e_invoice_is_refused_to_others() {
+		$order = $this->issued_order();
+		foreach ( array( 'other', 'subscriber' ) as $who ) {
+			wp_set_current_user( self::$users[ $who ] );
+			$this->assertSame( 403, $this->ask( $order, 'e-invoice' )['status'], $who );
+		}
+
+		wp_set_current_user( self::$users['customer'] );
+		$this->assertSame( 403, Download::response( $order->get_id(), 'e-invoice', 'bad' )['status'] );
+
+		$guest = $this->issued_order();
+		$guest->set_customer_id( 0 );
+		$guest->save();
+		$this->assertSame( 403, $this->ask( $guest, 'e-invoice' )['status'] );
+
+		wp_set_current_user( 0 );
+		$this->assertSame( 302, $this->ask( $order, 'e-invoice' )['status'] );
+	}
+
+	public function test_the_e_invoice_is_404_without_an_invoice_or_before_v0_2() {
+		wp_set_current_user( self::$users['administrator'] );
+		$this->assertSame( 404, $this->ask( $this->order(), 'e-invoice' )['status'] );
+
+		$old = $this->issued_order();
+		$this->rewrite( $old, 'tax_summary', null );
+		$this->assertSame( 404, $this->ask( $old, 'e-invoice' )['status'] );
+	}
+
+	public function test_the_e_invoice_of_a_changed_record_is_500_and_no_xml_is_made() {
+		$order                             = $this->issued_order();
+		$record                            = Documents::get( $order );
+		$record['data']['billing']['name'] = 'Mallory';
+		$order->update_meta_data( Documents::META, $record );
+		$order->save();
+		wp_set_current_user( self::$users['administrator'] );
+
+		$response = $this->ask( $order, 'e-invoice' );
+
+		$this->assertSame( 500, $response['status'] );
+		$this->assertStringContainsString( 'no longer matches its hash', $response['body'] );
+		$this->assertStringNotContainsString( '<Invoice', $response['body'] );
+	}
+
+	public function test_a_failing_rule_is_500_and_logged_once() {
+		$order = $this->issued_order();
+		$this->rewrite( $order, 'amounts', array_merge( Documents::get( $order )['data']['amounts'], array( 'total' => '999.00' ) ) );
+		// The filter runs once per log handler, so entries are told apart by their text.
+		$logged = array();
+		$count  = static function ( $message ) use ( &$logged ) {
+			if ( str_contains( (string) $message, 'e-invoice' ) ) {
+				$logged[] = (string) $message;
+			}
+			return $message;
+		};
+		add_filter( 'woocommerce_logger_log_message', $count );
+		wp_set_current_user( self::$users['administrator'] );
+
+		$response = $this->ask( $order, 'e-invoice' );
+
+		remove_filter( 'woocommerce_logger_log_message', $count );
+		$this->assertSame( 500, $response['status'] );
+		$this->assertStringStartsWith( 'The e-invoice could not be made:', $response['body'] );
+		$this->assertCount( 1, array_unique( $logged ) );
+	}
+
+	public function test_the_e_invoice_keeps_the_issue_time_seller_name() {
+		$order = $this->issued_order();
+		$name  = Documents::get( $order )['data']['shop']['name'];
+		update_option( Settings::OPTION, array_merge( Settings::get(), array( 'shop_name' => 'Renamed Shop' ) ) );
+		wp_set_current_user( self::$users['administrator'] );
+
+		$body = $this->ask( $order, 'e-invoice' )['body'];
+
+		$this->assertStringContainsString( '<cbc:Name>' . $name . '</cbc:Name>', $body );
+		$this->assertStringNotContainsString( 'Renamed Shop', $body );
+	}
+
 	public function test_a_storage_error_is_500() {
 		$order  = $this->issued_order();
 		$record = Documents::get( $order );
@@ -320,6 +420,25 @@ class DownloadTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $wpdb->num_queries );
 		$loaded = array_filter( array_diff( get_included_files(), $files ), static fn( $file ) => str_contains( $file, '/vendor-prefixed/' ) );
 		$this->assertSame( array(), array_values( $loaded ) );
+	}
+
+	/**
+	 * Set (or with null remove) one key of an issued order's record data, keeping its hash right.
+	 *
+	 * @param \WC_Order $order An issued order.
+	 * @param string    $key   The key of the record's data.
+	 * @param mixed     $value The new value, or null to remove the key.
+	 */
+	private function rewrite( \WC_Order $order, string $key, $value ): void {
+		$record = Documents::get( $order );
+		if ( null === $value ) {
+			unset( $record['data'][ $key ] );
+		} else {
+			$record['data'][ $key ] = $value;
+		}
+		$record['hash'] = hash( 'sha256', (string) wp_json_encode( $record['data'] ) );
+		$order->update_meta_data( Documents::META, $record );
+		$order->save();
 	}
 
 	/**

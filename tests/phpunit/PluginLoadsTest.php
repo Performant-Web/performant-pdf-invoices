@@ -59,6 +59,16 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * F10: a front-end page load includes nothing under src/Einvoice/.
+	 */
+	public function test_a_front_end_request_includes_no_einvoice_file() {
+		$files = get_included_files();
+		Requirements::boot();
+		$loaded = array_filter( array_diff( get_included_files(), $files ), static fn( $file ) => str_contains( str_replace( '\\', '/', $file ), '/src/Einvoice/' ) );
+		$this->assertSame( array(), array_values( $loaded ) );
+	}
+
+	/**
 	 * #108: WordPress runs wp_default_autoload_value for any option added without an explicit autoload, so
 	 * another plugin's add_option() on a front-end request must not load Settings.php to answer it.
 	 */

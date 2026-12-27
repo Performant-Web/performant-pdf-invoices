@@ -86,6 +86,15 @@ final class OrderBox {
 			esc_url( Download::url( $order, 'invoice' ) ),
 			esc_html__( 'Download invoice (PDF)', 'performant-pdf-invoices' )
 		);
+		if ( ! array_key_exists( 'tax_summary', (array) ( $record['data'] ?? array() ) ) ) {
+			echo '<p>' . esc_html__( 'No e-invoice for invoices issued before version 0.2.', 'performant-pdf-invoices' ) . '</p>';
+			return;
+		}
+		printf(
+			'<p><a href="%1$s">%2$s</a></p>',
+			esc_url( Download::url( $order, 'e-invoice' ) ),
+			esc_html__( 'Download e-invoice (XML)', 'performant-pdf-invoices' )
+		);
 	}
 
 	/**
