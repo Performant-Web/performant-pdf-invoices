@@ -24,6 +24,12 @@ final class Documents {
 	private const LOCK_TIMEOUT = 5;
 
 	/**
+	 * Bytes of serialised record above which the snapshot is stored compressed. HPOS keeps order meta in a
+	 * TEXT column (65,535 bytes), and a record over that is not saved: a few hundred lines are enough.
+	 */
+	private const PACK_ABOVE = 40000;
+
+	/**
 	 * The order's invoice record, or null when it has none.
 	 *
 	 * @param \WC_Order $order The order.
@@ -31,6 +37,9 @@ final class Documents {
 	 */
 	public static function get( \WC_Order $order ): ?array {
 		$record = $order->get_meta( self::META, true, 'edit' );
+		if ( is_array( $record ) && isset( $record['packed'] ) ) {
+			$record = self::unpack( $record );
+		}
 		return is_array( $record ) && isset( $record['number'], $record['data'] ) ? $record : null;
 	}
 
@@ -93,7 +102,7 @@ final class Documents {
 			$record = self::get( $order );
 			if ( null === $record ) {
 				$record = self::record( $data, $issued, $settings );
-				$order->update_meta_data( self::META, $record );
+				$order->update_meta_data( self::META, self::pack( $record ) );
 				$order->save();
 				self::check_saved( $order, $record );
 			}
@@ -137,6 +146,62 @@ final class Documents {
 			'data'      => $data,
 			'hash'      => hash( 'sha256', $json ),
 		);
+	}
+
+	/**
+	 * The record as it is stored: a snapshot that would not fit a TEXT column is kept compressed in `packed`
+	 * (what `data` holds, serialised and deflated), everything else as is. `hash` is of the snapshot, so it
+	 * does not change. Without zlib the record is stored as is.
+	 *
+	 * @param array<string, mixed> $record The record.
+	 * @return array<string, mixed>
+	 */
+	private static function pack( array $record ): array {
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- our own data, read back by unpack().
+		if ( strlen( serialize( $record ) ) <= self::PACK_ABOVE || ! function_exists( 'gzcompress' ) ) {
+			return $record;
+		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- our own data, read back by unpack().
+		$packed = gzcompress( serialize( $record['data'] ) );
+		if ( false === $packed ) {
+			return $record;
+		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- a binary-safe column value, not obfuscation.
+		return self::replace_key( $record, 'data', 'packed', base64_encode( $packed ) );
+	}
+
+	/**
+	 * The record with its snapshot back in `data`. A snapshot that can't be read (no zlib on this server now)
+	 * comes back empty: the record still counts as issued, and its hash no longer matches, so no PDF is made
+	 * from it and no second number is taken.
+	 *
+	 * @param array<string, mixed> $record The stored record, with `packed`.
+	 * @return array<string, mixed>
+	 */
+	private static function unpack( array $record ): array {
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- reading back what pack() wrote.
+		$raw  = base64_decode( (string) $record['packed'], true );
+		$data = false !== $raw && function_exists( 'gzuncompress' ) ? @gzuncompress( $raw ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a damaged value is handled below.
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- our own data; no classes.
+		$data = false === $data ? false : unserialize( $data, array( 'allowed_classes' => false ) );
+		return self::replace_key( $record, 'packed', 'data', is_array( $data ) ? $data : array() );
+	}
+
+	/**
+	 * The record with one key swapped for another in the same place: records are compared as arrays, order included.
+	 *
+	 * @param array<string, mixed> $record The record.
+	 * @param string               $from   The key to replace.
+	 * @param string               $to     The new key.
+	 * @param mixed                $value  Its value.
+	 * @return array<string, mixed>
+	 */
+	private static function replace_key( array $record, string $from, string $to, $value ): array {
+		$out = array();
+		foreach ( $record as $key => $kept ) {
+			$out[ $from === $key ? $to : $key ] = $from === $key ? $value : $kept;
+		}
+		return $out;
 	}
 
 	/**

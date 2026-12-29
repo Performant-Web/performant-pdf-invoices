@@ -94,6 +94,45 @@ class DocumentsTest extends WP_UnitTestCase {
 		$this->assertSame( $record, Documents::get( $this->fresh( $order ) ) );
 	}
 
+	public function test_a_large_order_is_issued_and_its_stored_record_fits_a_text_column() {
+		$order = $this->order();
+		for ( $i = 1; $i <= 250; $i++ ) {
+			$item = new \WC_Order_Item_Product();
+			$item->set_props(
+				array(
+					'name'     => 'Large order line ' . $i,
+					'quantity' => 1,
+					'subtotal' => 1,
+					'total'    => 1,
+				)
+			);
+			$order->add_item( $item );
+		}
+		$order->calculate_totals( false );
+		$order->save();
+
+		// HPOS keeps order meta in a TEXT column (64 KB): the record of a long order has to fit.
+		$record = Documents::issue( $order );
+		$this->assertIsArray( $record, is_wp_error( $record ) ? $record->get_error_message() : '' );
+		$this->assertSame( 1, $record['number'] );
+		$this->assertCount( 251, $record['data']['lines'] );
+
+		$stored = Documents::get( $this->fresh( $order ) );
+		$this->assertSame( $record, $stored, 'The record reads back exactly as it was issued.' );
+		$this->assertSame( hash( 'sha256', (string) wp_json_encode( $stored['data'] ) ), $stored['hash'] );
+		$this->assertLessThan( 65535, strlen( $this->raw_record( $order ) ) );
+		$this->assertSame( 2, Documents::issue( $this->order() )['number'], 'No number was lost or reused.' );
+	}
+
+	public function test_a_small_record_is_stored_as_it_always_was() {
+		$order = $this->order();
+		Documents::issue( $order );
+
+		$raw = maybe_unserialize( $this->raw_record( $order ) );
+		$this->assertIsArray( $raw['data'] );
+		$this->assertArrayNotHasKey( 'packed', $raw );
+	}
+
 	public function test_the_snapshot_and_hash_survive_changes_to_the_order() {
 		$order  = $this->order();
 		$record = Documents::issue( $order );
@@ -341,6 +380,21 @@ class DocumentsTest extends WP_UnitTestCase {
 		$fresh = wc_get_order( $order->get_id() );
 		$this->assertInstanceOf( \WC_Order::class, $fresh );
 		return $fresh;
+	}
+
+	/**
+	 * The invoice meta's stored value, as the database holds it.
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private function raw_record( \WC_Order $order ): string {
+		global $wpdb;
+		$table  = \Automattic\WooCommerce\Utilities\OrderUtil::get_table_for_order_meta();
+		$column = \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ? 'order_id' : 'post_id';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$value = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$table} WHERE {$column} = %d AND meta_key = %s", $order->get_id(), Documents::META ) );
+		$this->assertIsString( $value );
+		return $value;
 	}
 
 	/**
