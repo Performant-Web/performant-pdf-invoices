@@ -1,4 +1,5 @@
 === Performant PDF Invoices for WooCommerce ===
+Contributors: performantweb
 Tags: pdf invoices, packing slips, woocommerce, invoice, pdf
 Requires at least: 6.8
 Tested up to: 7.2
