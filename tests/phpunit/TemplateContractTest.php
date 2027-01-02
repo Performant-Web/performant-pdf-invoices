@@ -150,8 +150,7 @@ class TemplateContractTest extends WP_UnitTestCase {
 			)
 		);
 
-		$prepare = new \ReflectionMethod( Template::class, 'prepare' );
-		$prepare->setAccessible( true );
+		$prepare = perfpdf_accessible( new \ReflectionMethod( Template::class, 'prepare' ) );
 		return $prepare->invoke( null, $data );
 	}
 
