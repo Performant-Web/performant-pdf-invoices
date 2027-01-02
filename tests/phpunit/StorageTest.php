@@ -63,6 +63,7 @@ class StorageTest extends WP_UnitTestCase {
 		$this->remove_dir( Storage::base_dir() );
 		$this->prints       = 0;
 		$this->base_country = get_option( 'woocommerce_default_country' );
+		update_option( 'woocommerce_default_country', 'DE:BE' ); // Factur-X needs the seller's country.
 		add_filter(
 			'perfpdf_template_path',
 			function ( $path ) {
@@ -108,6 +109,65 @@ class StorageTest extends WP_UnitTestCase {
 		$this->assertSame( $pdf, Storage::invoice_pdf( $this->fresh( $order ) ) );
 		$this->assertSame( 1, $this->prints, 'The second call must not print again.' );
 		$this->assertSame( array(), glob( Storage::base_dir() . '/*/.*.tmp' ), 'No temporary file is left behind.' );
+	}
+
+	public function test_files_a_new_invoice_prints_as_factur_x_and_the_kept_file_never_changes() {
+		$order  = $this->issued_order();
+		$record = Documents::get( $order );
+		$this->assertSame( 'MINIMUM', $record['data']['document']['facturx'] );
+
+		$pdf = Storage::invoice_pdf( $order );
+
+		$this->assert_factur_x( $pdf, $record );
+		$this->assertSame( $pdf, Storage::invoice_pdf( $this->fresh( $order ) ) );
+	}
+
+	public function test_snapshot_a_new_invoice_prints_as_factur_x() {
+		update_option( Settings::OPTION, array( 'storage' => 'snapshot' ) );
+		$order  = $this->issued_order();
+		$record = Documents::get( $order );
+
+		$this->assert_factur_x( Storage::invoice_pdf( $order ), $record );
+	}
+
+	public function test_an_invoice_without_the_marker_prints_plain() {
+		$order  = $this->issued_order();
+		$record = Documents::get( $order );
+		unset( $record['data']['document']['facturx'] );
+		$record['hash'] = hash( 'sha256', wp_json_encode( $record['data'] ) );
+		$order->update_meta_data( Documents::META, $record );
+		$order->save();
+
+		$pdf = Storage::invoice_pdf( $this->fresh( $order ) );
+
+		$this->assertIsString( $pdf );
+		$names = PdfText::attachments( $pdf );
+		if ( null === $names ) {
+			$this->markTestSkipped( 'pdfdetach is not installed.' );
+		}
+		$this->assertSame( array(), $names );
+	}
+
+	public function test_a_failing_factur_x_xml_prints_plain_logs_and_notes_once() {
+		$logger = $this->capture_log();
+		update_option( 'woocommerce_default_country', '' );
+		update_option( Settings::OPTION, array( 'storage' => 'snapshot' ) );
+		$order = $this->issued_order();
+
+		$first  = Storage::invoice_pdf( $order );
+		$second = Storage::invoice_pdf( $this->fresh( $order ) );
+
+		$this->assertStringStartsWith( '%PDF-', $first );
+		$this->assertStringStartsWith( '%PDF-', $second );
+		$names = PdfText::attachments( $first );
+		if ( null !== $names ) {
+			$this->assertSame( array(), $names );
+		}
+		$lines = array_filter( array_column( $logger->logged, 'message' ), static fn( $m ) => str_contains( $m, 'Factur-X data not embedded' ) );
+		$this->assertNotEmpty( $lines );
+		$this->assertStringStartsWith( 'Order ' . $order->get_id() . ': Factur-X data not embedded: ', reset( $lines ) );
+		$notes = array_filter( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), static fn( $n ) => str_contains( $n->content, 'Factur-X data not embedded in invoice' ) );
+		$this->assertCount( 1, $notes );
 	}
 
 	public function test_the_file_name_is_the_hmac_of_the_record() {
@@ -339,6 +399,24 @@ class StorageTest extends WP_UnitTestCase {
 		}
 		$order->save();
 		$this->assertSame( 'Max Power', $this->fresh( $order )->get_formatted_billing_full_name() );
+	}
+
+	/**
+	 * The PDF carries factur-x.xml, whose invoice number and grand total are the record's.
+	 *
+	 * @param mixed                $pdf    The PDF.
+	 * @param array<string, mixed> $record The invoice record.
+	 */
+	private function assert_factur_x( $pdf, array $record ): void {
+		$this->assertIsString( $pdf );
+		$names = PdfText::attachments( $pdf );
+		if ( null === $names ) {
+			$this->markTestSkipped( 'pdfdetach is not installed.' );
+		}
+		$this->assertSame( array( 'factur-x.xml' ), $names );
+		$xml = (string) PdfText::attachment( $pdf, 'factur-x.xml' );
+		$this->assertStringContainsString( '<ram:ID>' . $record['formatted'] . '</ram:ID>', $xml );
+		$this->assertStringContainsString( '>' . $record['data']['amounts']['total']['amount'] . '</ram:GrandTotalAmount>', $xml );
 	}
 
 	/**

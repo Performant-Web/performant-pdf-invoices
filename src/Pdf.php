@@ -144,6 +144,9 @@ final class Pdf {
 		}
 
 		// Cpdf reads the attachment from a file when it writes the PDF, so the file goes after output(), even on failure.
+		if ( ! function_exists( 'wp_tempnam' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php'; // Not loaded on a front-end, cron or checkout request.
+		}
 		$file = wp_tempnam( 'perfpdf-facturx.xml' );
 		try {
 			self::attach_facturx( $dompdf, $xml, $file );

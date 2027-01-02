@@ -76,6 +76,7 @@ class UninstallTest extends WP_UnitTestCase {
 		$order = $this->order_with_record( 5, '2026-03-01T10:00:00+00:00' );
 		$order->update_meta_data( '_perfpdf_packing_slip', array( 'number' => 5 ) );
 		$order->update_meta_data( '_perfpdf_failure', array( 'message' => 'x' ) );
+		$order->update_meta_data( '_perfpdf_facturx_failed', '1' );
 		$order->save();
 		$file   = $this->stored_pdf();
 		$action = $this->schedule_action();
@@ -94,6 +95,7 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertSame( 5, $fresh->get_meta( Documents::META, true, 'edit' )['number'] );
 		$this->assertSame( array( 'number' => 5 ), $fresh->get_meta( '_perfpdf_packing_slip', true, 'edit' ) );
 		$this->assertSame( '', $fresh->get_meta( '_perfpdf_failure', true, 'edit' ) );
+		$this->assertSame( '', $fresh->get_meta( '_perfpdf_facturx_failed', true, 'edit' ) );
 		$this->assertFileExists( $file );
 		if ( $action ) {
 			$this->assertFalse( as_has_scheduled_action( 'perfpdf_uninstall_test' ) );

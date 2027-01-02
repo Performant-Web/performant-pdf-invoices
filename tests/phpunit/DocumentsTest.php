@@ -86,6 +86,15 @@ class DocumentsTest extends WP_UnitTestCase {
 		$this->assertSame( 2, Sequence::peek( 'invoice' ), 'The sequence moved for an order that already had an invoice.' );
 	}
 
+	public function test_a_new_invoice_is_marked_factur_x_and_the_hash_covers_it() {
+		$order  = $this->order();
+		$record = Documents::issue( $order );
+
+		$this->assertIsArray( $record );
+		$this->assertSame( 'MINIMUM', $record['data']['document']['facturx'] );
+		$this->assertSame( hash( 'sha256', wp_json_encode( $record['data'] ) ), $record['hash'] );
+	}
+
 	public function test_get_is_null_before_issue_and_the_record_after() {
 		$order = $this->order();
 		$this->assertNull( Documents::get( $order ) );

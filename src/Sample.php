@@ -67,8 +67,9 @@ final class Sample {
 			'version'     => DocumentData::VERSION,
 			'type'        => DocumentData::INVOICE,
 			'document'    => array(
-				'number' => self::NUMBER,
-				'date'   => $now,
+				'number'  => self::NUMBER,
+				'date'    => $now,
+				'facturx' => 'MINIMUM',
 			),
 			'shop'        => Settings::shop(),
 			'order'       => array(

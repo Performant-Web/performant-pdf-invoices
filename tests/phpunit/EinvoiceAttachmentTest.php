@@ -180,7 +180,9 @@ class EinvoiceAttachmentTest extends WP_UnitTestCase {
 		$err = (string) stream_get_contents( $pipes[2] );
 		$this->assertSame( 0, proc_close( $proc ), $err . $out );
 
-		$this->assertSame( "MAIL invoice-1.pdf\nEINVOICE EinvoiceAttachment.php", trim( $out ), $err );
+		// The print of an invoice issued now embeds its Factur-X XML (F12), which loads the CII builder and the shared
+		// UBL figures; the UBL attachment itself is not built with the setting off.
+		$this->assertSame( "MAIL invoice-1.pdf\nEINVOICE CiiInvoice.php,CiiRules.php,EinvoiceAttachment.php,UblInvoice.php", trim( $out ), $err );
 	}
 
 	public function test_a_failing_build_sends_the_pdf_only_logs_once_and_notes_the_cause() {

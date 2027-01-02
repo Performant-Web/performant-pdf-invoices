@@ -18,6 +18,7 @@
 		"billing.name",
 		"billing.phone",
 		"document.date",
+		"document.facturx",
 		"document.number",
 		"lines.*.meta.*.label",
 		"lines.*.meta.*.value",

@@ -115,6 +115,18 @@ class BulkActionsTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_a_bulk_pdf_of_factur_x_invoices_has_no_attachment() {
+		$orders   = array( $this->issued_order(), $this->issued_order() );
+		$response = BulkActions::response( BulkActions::INVOICES, array_map( fn( $o ) => $o->get_id(), $orders ) );
+
+		$this->assertSame( 200, $response['status'] );
+		$names = PdfText::attachments( $response['body'] );
+		if ( null === $names ) {
+			$this->markTestSkipped( 'pdfdetach is not installed.' );
+		}
+		$this->assertSame( array(), $names );
+	}
+
 	public function test_an_order_changed_after_issue_prints_its_snapshot() {
 		$order = $this->issued_order();
 		$order->set_billing_first_name( 'Changedname' );

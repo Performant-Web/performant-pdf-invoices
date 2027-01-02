@@ -68,8 +68,9 @@ class DocumentDataTest extends WP_UnitTestCase {
 			'version'     => 1,
 			'type'        => 'invoice',
 			'document'    => array(
-				'number' => '',
-				'date'   => '',
+				'number'  => '',
+				'date'    => '',
+				'facturx' => 'MINIMUM',
 			),
 			'shop'        => array(
 				'name'    => 'Acme GmbH',

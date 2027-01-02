@@ -48,12 +48,21 @@ class RetentionTest extends WP_UnitTestCase {
 		parent::tear_down_after_class();
 	}
 
+	/**
+	 * The store's base country before the test.
+	 *
+	 * @var mixed
+	 */
+	private $base_country;
+
 	public function set_up() {
 		parent::set_up();
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			$this->markTestSkipped( 'WooCommerce is not installed in this test environment.' );
 		}
 		$this->remove_dir( Storage::base_dir() );
+		$this->base_country = get_option( 'woocommerce_default_country' );
+		update_option( 'woocommerce_default_country', 'DE:BE' ); // Factur-X needs the seller's country.
 		// The once-per-request guard is static; each test is its own "request", so an order ID the database
 		// reuses after a rollback is handled again.
 		$handled = perfpdf_accessible( new ReflectionProperty( Retention::class, 'handled' ) );
@@ -65,6 +74,7 @@ class RetentionTest extends WP_UnitTestCase {
 	public function tear_down() {
 		global $wpdb;
 		if ( class_exists( 'WooCommerce' ) ) {
+			update_option( 'woocommerce_default_country', $this->base_country );
 			remove_all_actions( 'woocommerce_before_delete_order' );
 			remove_all_actions( 'before_delete_post' );
 			foreach ( $this->order_ids as $id ) {

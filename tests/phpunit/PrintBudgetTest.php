@@ -7,9 +7,12 @@
 
 namespace Performant\PdfInvoices\Tests;
 
+use Performant\PdfInvoices\Einvoice\CiiInvoice;
 use Performant\PdfInvoices\Pdf;
 use Performant\PdfInvoices\Template;
 use WP_UnitTestCase;
+
+require_once __DIR__ . '/CiiInvoiceTest.php';
 
 /**
  * Each case prints once to warm up (the libraries and font metrics load on the first call), then RUNS times. Time is
@@ -24,7 +27,7 @@ class PrintBudgetTest extends WP_UnitTestCase {
 	/**
 	 * Case => fixture, time limit in ms, memory limit in MB (null: reported, not asserted).
 	 *
-	 * @return array<string, array{string, int, int|null}>
+	 * @return array<string, array{string, int, int|null, 4?: bool}>
 	 */
 	public static function cases(): array {
 		return array(
@@ -35,6 +38,9 @@ class PrintBudgetTest extends WP_UnitTestCase {
 			'packing slip'          => array( 'packing-slip', 300, 32 ),
 			'50-line invoice'       => array( 'invoice-50-lines', 3000, null ),
 			'200-line invoice'      => array( 'invoice-200-lines', 3000, null ),
+			'Factur-X 10-line'      => array( 'invoice-10-lines', 300, 32, true ),
+			'Factur-X 200-line'     => array( 'invoice-200-lines', 3000, null, true ),
+			'Factur-X CJK'          => array( 'invoice-cjk', 600, 48, true ),
 		);
 	}
 
@@ -46,11 +52,12 @@ class PrintBudgetTest extends WP_UnitTestCase {
 	 * @param string   $fixture Fixture name.
 	 * @param int      $max_ms  Limit on the median time, in ms.
 	 * @param int|null $max_mb  Limit on the highest peak memory, in MB; null when SPEC §8 sets none.
+	 * @param bool     $facturx Whether the PDF is a Factur-X invoice (PDF/A-3b with the CII XML).
 	 */
-	public function test_the_case_is_within_its_budget( string $fixture, int $max_ms, ?int $max_mb ) {
+	public function test_the_case_is_within_its_budget( string $fixture, int $max_ms, ?int $max_mb, bool $facturx = false ) {
 		$doc = $this->document( $fixture );
 		try {
-			$stats = self::measure( $doc );
+			$stats = self::measure( $doc, $facturx );
 		} finally {
 			if ( $doc['shop']['logo'] > 0 ) {
 				wp_delete_attachment( $doc['shop']['logo'], true );
@@ -67,17 +74,19 @@ class PrintBudgetTest extends WP_UnitTestCase {
 	/**
 	 * The median time and the highest peak memory of RUNS prints, after one to warm up.
 	 *
-	 * @param array<string, mixed> $doc The document data.
+	 * @param array<string, mixed> $doc     The document data.
+	 * @param bool                 $facturx Embed the CII XML.
 	 * @return array{ms: int, peak_bytes: int}
 	 */
-	private static function measure( array $doc ): array {
+	private static function measure( array $doc, bool $facturx = false ): array {
 		$html = Template::html( $doc );
-		Pdf::render( $html );
+		$xml  = $facturx ? CiiInvoice::xml( CiiInvoiceTest::record() ) : '';
+		Pdf::render( $html, 'A4', 0, $xml );
 
 		$times = array();
 		$peak  = 0;
 		for ( $i = 0; $i < self::RUNS; $i++ ) {
-			Pdf::render( $html );
+			Pdf::render( $html, 'A4', 0, $xml );
 			$stats   = Pdf::last_stats();
 			$times[] = $stats['ms'];
 			$peak    = max( $peak, $stats['peak_bytes'] );

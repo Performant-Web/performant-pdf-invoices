@@ -55,6 +55,10 @@ final class DocumentData {
 			'locale'   => get_locale(),
 			'rtl'      => self::site_is_rtl(),
 		);
+		if ( self::INVOICE === $type ) {
+			// Part of the hashed snapshot once issued: this invoice prints as Factur-X, forever (SPEC F12).
+			$data['document']['facturx'] = Einvoice\CiiInvoice::PROFILE;
+		}
 		if ( $amounts ) {
 			$data['amounts'] = self::amounts( $order );
 			$summary         = self::tax_summary( $order );
