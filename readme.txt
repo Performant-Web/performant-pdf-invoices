@@ -121,7 +121,7 @@ Version-1 keys of the invoice (`*` stands for each item of a list):
 
 * `version`, `type`, `locale`, `rtl`
 * `document.number`, `document.date`
-* `shop.name`, `shop.address.*`, `shop.tax_id`, `shop.logo`, `shop.logo_path`, `shop.accent`, `shop.footer`
+* `shop.name`, `shop.address.*`, `shop.country`, `shop.tax_id`, `shop.logo`, `shop.logo_path`, `shop.accent`, `shop.footer`
 * `order.id`, `order.number`, `order.date`, `order.status`, `order.currency`, `order.payment_method`, `order.customer_note`
 * `billing.name`, `billing.company`, `billing.address.*`, `billing.email`, `billing.phone`
 * `shipping.name`, `shipping.company`, `shipping.address.*`, `shipping.method`
@@ -135,7 +135,7 @@ Version-1 keys of the packing slip, which has no amounts:
 
 * `version`, `type`, `locale`, `rtl`
 * `document.number`, `document.date`
-* `shop.name`, `shop.address.*`, `shop.tax_id`, `shop.logo`, `shop.logo_path`, `shop.accent`, `shop.footer`
+* `shop.name`, `shop.address.*`, `shop.country`, `shop.tax_id`, `shop.logo`, `shop.logo_path`, `shop.accent`, `shop.footer`
 * `order.id`, `order.number`, `order.date`, `order.status`, `order.currency`, `order.payment_method`, `order.customer_note`
 * `billing.name`, `billing.company`, `billing.address.*`, `billing.email`, `billing.phone`
 * `shipping.name`, `shipping.company`, `shipping.address.*`, `shipping.method`

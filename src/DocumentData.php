@@ -85,6 +85,7 @@ final class DocumentData {
 		return array(
 			'name'    => (string) ( $shop['name'] ?? '' ),
 			'address' => array_values( array_map( 'strval', (array) ( $shop['address'] ?? array() ) ) ),
+			'country' => (string) ( $shop['country'] ?? '' ),
 			'tax_id'  => (string) ( $shop['tax_id'] ?? '' ),
 			'logo'    => (int) ( $shop['logo'] ?? 0 ),
 			'accent'  => (string) ( $shop['accent'] ?? '' ),
