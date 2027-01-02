@@ -195,3 +195,4 @@ Visual regression gains one fixture with a two-rate tax summary; the pain suite 
 ### Open questions
 - Answered: the snapshot carries `order.currency`; invoices also get `lines.*.net`, `lines.*.tax`, `lines.*.tax_rates`, `amounts` (subtotal, discount, shipping, fees, tax, total) and `tax_summary` (`[]` when untaxed; absent on invoices issued before v0.2) as additive keys.
 - Answered (#216): the file declares no `cbc:CustomizationID` or `cbc:ProfileID` (optional in UBL 2.1's `Invoice`, which defines no value for them), and no `TaxCategory/cbc:ID`. EN 16931 and Peppol BIS 3.0 customisations belong to the Peppol profile, which is Pro (#212, #256).
+- Answered (#260): the bundled Dompdf 3.1.6, unchanged, writes a PDF/A-3b with `factur-x.xml` attached (checks 1–6, `FacturXContainerTest`); not validated with veraPDF.
