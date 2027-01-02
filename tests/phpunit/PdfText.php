@@ -163,6 +163,49 @@ final class PdfText {
 	}
 
 	/**
+	 * The names of the files embedded in the PDF, from `pdfdetach -list`.
+	 *
+	 * @param string $pdf The PDF's bytes.
+	 * @return string[]|null The file names, or null without pdfdetach.
+	 */
+	public static function attachments( string $pdf ): ?array {
+		$lines = self::run( 'pdfdetach -list', $pdf );
+		if ( null === $lines ) {
+			return null;
+		}
+		$names = array();
+		foreach ( $lines as $line ) {
+			if ( preg_match( '/^\d+:\s(.*)$/', $line, $m ) ) {
+				$names[] = $m[1];
+			}
+		}
+		return $names;
+	}
+
+	/**
+	 * The bytes of one embedded file, from `pdfdetach -savefile`.
+	 *
+	 * @param string $pdf  The PDF's bytes.
+	 * @param string $name The embedded file's name.
+	 * @return string|null The file's bytes, or null without pdfdetach.
+	 * @throws \RuntimeException When the file is not there.
+	 */
+	public static function attachment( string $pdf, string $name ): ?string {
+		$out = get_temp_dir() . 'perfpdf-' . wp_generate_password( 12, false ) . '.bin';
+		if ( null === self::run( 'pdfdetach -savefile ' . escapeshellarg( $name ) . ' -o ' . escapeshellarg( $out ), $pdf ) ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a temporary local file from a command-line tool.
+		$bytes = file_exists( $out ) ? file_get_contents( $out ) : false;
+		wp_delete_file( $out );
+		if ( false === $bytes ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- a test failure message.
+			throw new \RuntimeException( 'pdfdetach did not write ' . $name );
+		}
+		return $bytes;
+	}
+
+	/**
 	 * Runs a poppler tool on the PDF.
 	 *
 	 * @param string $command The tool and its options.
