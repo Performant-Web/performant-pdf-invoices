@@ -281,6 +281,7 @@ class SettingsTest extends WP_UnitTestCase {
 	}
 
 	public function test_shop_has_the_keys_document_data_takes() {
+		update_option( 'woocommerce_default_country', 'GB:LDS' );
 		update_option(
 			Settings::OPTION,
 			array(
@@ -297,6 +298,7 @@ class SettingsTest extends WP_UnitTestCase {
 			array(
 				'name'    => 'Corner Shop',
 				'address' => array( '1 High Street', 'Leeds', 'LS1 1AA' ),
+				'country' => 'GB',
 				'tax_id'  => 'GB123',
 				'logo'    => 12,
 				'accent'  => '#336699',
@@ -304,6 +306,11 @@ class SettingsTest extends WP_UnitTestCase {
 			),
 			Settings::shop()
 		);
+	}
+
+	public function test_shop_country_is_the_base_country() {
+		update_option( 'woocommerce_default_country', 'DE' );
+		$this->assertSame( 'DE', Settings::shop()['country'] );
 	}
 
 	public function test_a_front_end_request_does_not_read_the_option() {

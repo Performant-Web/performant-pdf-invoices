@@ -65,7 +65,7 @@ final class UblInvoice {
 	 * @return array<string, mixed>
 	 * @throws EinvoiceUnavailable When a key is missing.
 	 */
-	private static function data( array $record ): array {
+	public static function data( array $record ): array {
 		$data = $record['data'] ?? null;
 		$ok   = is_array( $data ) && array_key_exists( 'tax_summary', $data ) && is_array( $data['amounts'] ?? null ) && is_array( $data['lines'] ?? null );
 		if ( $ok ) {
@@ -178,7 +178,7 @@ final class UblInvoice {
 	 * @param array<string, mixed> $data The snapshot.
 	 * @return array{lines: string, exclusive: string, inclusive: string}
 	 */
-	private static function totals( array $data ): array {
+	public static function totals( array $data ): array {
 		$amounts  = $data['amounts'];
 		$decimals = self::decimals( self::amount( $amounts, 'total' ) );
 		$lines    = 0.0;

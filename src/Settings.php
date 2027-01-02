@@ -77,11 +77,22 @@ final class Settings {
 		return array(
 			'name'    => (string) $settings['shop_name'],
 			'address' => array_values( array_filter( array_map( 'trim', $lines ? $lines : array() ), static fn( string $line ): bool => '' !== $line ) ),
+			'country' => self::base_country(),
 			'tax_id'  => (string) $settings['tax_id'],
 			'logo'    => (int) $settings['logo'],
 			'accent'  => (string) $settings['accent'],
 			'footer'  => (string) $settings['footer'],
 		);
+	}
+
+	/**
+	 * The store's base country (two letters), or '' without WooCommerce.
+	 */
+	private static function base_country(): string {
+		if ( ! function_exists( 'WC' ) ) {
+			return '';
+		}
+		return (string) WC()->countries->get_base_country();
 	}
 
 	/**

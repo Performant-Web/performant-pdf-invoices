@@ -21,6 +21,7 @@ class DocumentDataTest extends WP_UnitTestCase {
 	private const SHOP = array(
 		'name'        => 'Acme GmbH',
 		'address'     => array( 'Hafenstr. 9', '20457 Hamburg' ),
+		'country'     => 'DE',
 		'tax_id'      => 'DE123456789',
 		'logo'        => 0,
 		'accent'      => '#1a73e8',
@@ -73,6 +74,7 @@ class DocumentDataTest extends WP_UnitTestCase {
 			'shop'        => array(
 				'name'    => 'Acme GmbH',
 				'address' => array( 'Hafenstr. 9', '20457 Hamburg' ),
+				'country' => 'DE',
 				'tax_id'  => 'DE123456789',
 				'logo'    => 0,
 				'accent'  => '#1a73e8',
@@ -198,6 +200,13 @@ class DocumentDataTest extends WP_UnitTestCase {
 		$this->assertSame( '', $data['shipping']['name'] );
 		$this->assertSame( '', $data['shipping']['company'] );
 		$this->assertSame( array(), $data['shipping']['address'] );
+	}
+
+	public function test_the_shops_country_is_in_an_invoice_and_a_packing_slip() {
+		$order = $this->full_order();
+		$this->assertSame( 'DE', DocumentData::from_order( $order, 'invoice', self::SHOP )['shop']['country'] );
+		$this->assertSame( 'DE', DocumentData::from_order( $order, 'packing-slip', self::SHOP )['shop']['country'] );
+		$this->assertSame( '', DocumentData::from_order( $order, 'invoice', array() )['shop']['country'] );
 	}
 
 	public function test_a_packing_slip_has_no_amounts_anywhere() {
