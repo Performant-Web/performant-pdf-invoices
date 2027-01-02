@@ -120,7 +120,7 @@ Our promise: the version-1 keys below keep working in later versions. A key that
 Version-1 keys of the invoice (`*` stands for each item of a list):
 
 * `version`, `type`, `locale`, `rtl`
-* `document.number`, `document.date`
+* `document.number`, `document.date`, `document.facturx` (absent on invoices issued before this version)
 * `shop.name`, `shop.address.*`, `shop.country`, `shop.tax_id`, `shop.logo`, `shop.logo_path`, `shop.accent`, `shop.footer`
 * `order.id`, `order.number`, `order.date`, `order.status`, `order.currency`, `order.payment_method`, `order.customer_note`
 * `billing.name`, `billing.company`, `billing.address.*`, `billing.email`, `billing.phone`
@@ -185,6 +185,7 @@ Performant PDF Invoices stores the records below on your site and sends nothing 
 
 = 0.1.0 =
 * In development.
+* Factur-X: invoices issued from now on are printed as PDF/A-3b files with their e-invoice XML (factur-x.xml, MINIMUM profile) inside, wherever the PDF is served. Earlier invoices, packing slips and bulk PDFs stay plain PDFs. If the XML cannot be made the plain PDF is still served, and the order gets one note.
 * E-invoice: an issued invoice can be downloaded as a UBL 2.1 XML file (invoice-<number>.xml), built from the record kept at issue time. Shop staff can download it from the order screen's "PDF documents" box, and so can the order's customer. Invoices issued before version 0.2 have no e-invoice.
 * E-invoice by email: a new setting, off by default, attaches invoice-<number>.xml (UBL 2.1) after the PDF to every email that carries the invoice. Invoices issued before version 0.2 are sent without it.
 * Status tab and Copy diagnostics: an "E-invoices" check warns when the PHP dom extension is missing, and the diagnostics say whether the e-invoice attachment is on.

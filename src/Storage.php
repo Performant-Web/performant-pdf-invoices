@@ -21,6 +21,11 @@ final class Storage {
 	public const DIR = 'performant-pdf-invoices';
 
 	/**
+	 * Order meta set once the Factur-X data could not be embedded, so a reprint adds no second note.
+	 */
+	public const FACTURX_FAILED = '_perfpdf_facturx_failed';
+
+	/**
 	 * Base countries that print on Letter; every other country prints on A4 (decided by Mike on #21).
 	 */
 	private const LETTER_COUNTRIES = array( 'US', 'CA', 'MX', 'PH' );
@@ -188,7 +193,7 @@ final class Storage {
 	public static function print( \WC_Order $order, array $data ) {
 		$start = hrtime( true );
 		try {
-			return Pdf::render( Template::html( $data ), self::paper( $data ), (int) ( $data['order']['id'] ?? 0 ) );
+			return Pdf::render( Template::html( $data ), self::paper( $data ), (int) ( $data['order']['id'] ?? 0 ), self::facturx( $order, $data ) );
 		} catch ( PdfFailed $e ) {
 			self::log( $order, $e->getMessage(), 'Could not print the PDF for order %d: %s' );
 			/* translators: %s: the PDF engine's message. */
@@ -196,6 +201,42 @@ final class Storage {
 		} finally {
 			self::$last_print_ms = (int) round( ( hrtime( true ) - $start ) / 1e6 );
 		}
+	}
+
+	/**
+	 * The CII XML to embed, or '' when the document is not a Factur-X invoice or its XML can't be made (F12). A failure
+	 * never stops the print (Must never 2): the PDF is plain, and the log and one order note say why.
+	 *
+	 * @param \WC_Order            $order The order.
+	 * @param array<string, mixed> $data  The snapshot.
+	 */
+	private static function facturx( \WC_Order $order, array $data ): string {
+		if ( ! isset( $data['document']['facturx'] ) ) {
+			return '';
+		}
+		try {
+			$xml      = Einvoice\CiiInvoice::xml(
+				array(
+					'formatted' => (string) ( $data['document']['number'] ?? '' ),
+					'data'      => $data,
+				)
+			);
+			$problems = Einvoice\CiiRules::check( $xml );
+			if ( array() === $problems ) {
+				return $xml;
+			}
+			$cause = implode( '; ', $problems );
+		} catch ( \Throwable $e ) {
+			$cause = $e->getMessage();
+		}
+		self::log( $order, $cause, 'Order %d: Factur-X data not embedded: %s' );
+		if ( '' === (string) $order->get_meta( self::FACTURX_FAILED ) ) {
+			$order->update_meta_data( self::FACTURX_FAILED, '1' );
+			/* translators: 1: invoice number, 2: the cause. */
+			$order->add_order_note( sprintf( __( 'Factur-X data not embedded in invoice %1$s: %2$s', 'performant-pdf-invoices' ), (string) ( $data['document']['number'] ?? '' ), rtrim( $cause, '.' ) ) );
+			$order->save();
+		}
+		return '';
 	}
 
 	/**

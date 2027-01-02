@@ -82,6 +82,8 @@ add_filter(
 );
 WC()->mailer();
 
+$perfpdf_country = get_option( 'woocommerce_default_country' );
+update_option( 'woocommerce_default_country', 'DE:BE' ); // Factur-X needs the seller's country.
 $perfpdf_order = wc_create_order();
 $perfpdf_order->set_address(
 	array(
@@ -124,3 +126,4 @@ $perfpdf_order->delete( true );
 $wpdb->query( 'DELETE FROM ' . Performant\PdfInvoices\Sequence::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 $wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 Performant\PdfInvoices\Automation::clean_up();
+update_option( 'woocommerce_default_country', $perfpdf_country );
