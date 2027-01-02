@@ -8,4 +8,4 @@
 3. F11 E-invoice by email (the `attach_einvoice` setting and `Einvoice\EinvoiceAttachment`).
 4. The status check, the diagnostics line and the extra visual fixture.
 
-**Next:** feedback from the first users, then the Pro candidates in SPEC §6 (in the Pro repo, once v0.1 ships). Factur-X/ZUGFeRD and the Peppol BIS profile wait for Mike's decisions on #212.
+**Next:** feedback from the first users, then the Pro candidates in SPEC §6 (in the Pro repo, once v0.1 ships). Factur-X/ZUGFeRD waits for Mike's decision on #212. The Peppol BIS 3.0 profile is Pro, with the B2B fields, after the first release (#256, Mike 2027-01-01).
