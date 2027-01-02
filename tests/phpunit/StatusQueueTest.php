@@ -8,6 +8,7 @@
 namespace Performant\PdfInvoices\Tests;
 
 use Performant\PdfInvoices\Admin\StatusQueue;
+use Performant\PdfInvoices\Admin\StatusScreen;
 use Performant\PdfInvoices\Automation;
 use Performant\PdfInvoices\Background;
 use Performant\PdfInvoices\Documents;
@@ -143,6 +144,7 @@ class StatusQueueTest extends WP_UnitTestCase {
 
 	public function test_a_failed_queue_read_prints_its_cause_and_the_tab_carries_on() {
 		global $wpdb;
+		$this->act_as( 'administrator' );
 		$this->order( 'Gina Graf' );
 		$saved = $wpdb;
 		// Every read of the actions table throws, as a broken queue would: Action Scheduler's real query path runs.
@@ -184,15 +186,21 @@ class StatusQueueTest extends WP_UnitTestCase {
 			foreach ( get_object_vars( $saved ) as $name => $value ) {
 				$wpdb->$name = $value;
 			}
-			$html = $this->render();
+			$html = $this->render_tab();
 		} finally {
 			$wpdb = $saved; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restores the global swapped above.
 		}
 
-		$this->assertStringContainsString( '<h2>Waiting to be made in the background</h2>', $html );
-		$this->assertStringContainsString( 'Could not read the background queue: Simulated queue failure.', $html );
-		$this->assertStringNotContainsString( '<table', $html );
-		$this->assertStringNotContainsString( 'Nothing is waiting.', $html );
+		$queue = $this->section( $html, '<h2>Waiting to be made in the background</h2>' );
+		$this->assertStringContainsString( 'Could not read the background queue: Simulated queue failure.', $queue );
+		$this->assertStringNotContainsString( '<table', $queue );
+		$this->assertStringNotContainsString( 'Nothing is waiting.', $queue );
+		// The tab goes on past the failed section: the Packing slips list prints after the error line.
+		$this->assertStringContainsString( '<h2>Packing slips</h2>', $html );
+		$this->assertGreaterThan(
+			strpos( $html, 'Could not read the background queue' ),
+			strpos( $html, '<h2>Packing slips</h2>' )
+		);
 	}
 
 	/**
@@ -224,6 +232,31 @@ class StatusQueueTest extends WP_UnitTestCase {
 		ob_start();
 		StatusQueue::render();
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The whole Status tab, as its page prints it: the queue section is one part of it.
+	 */
+	private function render_tab(): string {
+		ob_start();
+		( new StatusScreen() )->render( 1 );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The text from a heading up to the next h2 (or the end of the page).
+	 *
+	 * @param string $html    The page.
+	 * @param string $heading The heading's HTML, as printed.
+	 */
+	private function section( string $html, string $heading ): string {
+		$start = strpos( $html, $heading );
+		if ( false === $start ) {
+			return '';
+		}
+		$rest = substr( $html, $start + strlen( $heading ) );
+		$end  = strpos( $rest, '<h2>' );
+		return false === $end ? $rest : substr( $rest, 0, $end );
 	}
 
 	/**
