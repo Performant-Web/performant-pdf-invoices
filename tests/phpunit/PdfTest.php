@@ -103,6 +103,15 @@ class PdfTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_a_plain_invoice_has_no_factur_x_parts() {
+		$pdf = Pdf::render( Template::html( self::fixture( 'invoice' ) ) );
+
+		$this->assertStringNotContainsString( '/AF', $pdf );
+		$this->assertStringNotContainsString( '/EmbeddedFile', $pdf );
+		$this->assertStringNotContainsString( 'pdfaid', $pdf );
+		$this->assertStringNotContainsString( 'GTS_PDFA1', $pdf );
+	}
+
 	public function test_paper_sizes() {
 		$html = Template::html( self::fixture( 'invoice' ) );
 
