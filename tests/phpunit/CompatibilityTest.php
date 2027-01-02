@@ -100,8 +100,7 @@ class CompatibilityTest extends WP_UnitTestCase {
 	 * @param string|null $wc_version Running WooCommerce version; null when it isn't active.
 	 */
 	public function test_without_woocommerce_the_plugin_does_not_boot( $wc_version ) {
-		$booted = new ReflectionProperty( Plugin::class, 'booted' );
-		$booted->setAccessible( true );
+		$booted = perfpdf_accessible( new ReflectionProperty( Plugin::class, 'booted' ) );
 		$booted->setValue( null, false );
 		remove_action( 'admin_notices', array( Requirements::class, 'render_notice' ) );
 		$loaded = did_action( 'perfpdf_loaded' );
@@ -123,8 +122,7 @@ class CompatibilityTest extends WP_UnitTestCase {
 	 * At the floor, the plugin boots and shows no notice.
 	 */
 	public function test_with_woocommerce_at_the_floor_the_plugin_boots() {
-		$booted = new ReflectionProperty( Plugin::class, 'booted' );
-		$booted->setAccessible( true );
+		$booted = perfpdf_accessible( new ReflectionProperty( Plugin::class, 'booted' ) );
 		$this->assertTrue( $booted->getValue(), 'The test stack booted the plugin.' );
 
 		Requirements::boot_if_met( Requirements::MIN_WC );

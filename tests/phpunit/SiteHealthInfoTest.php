@@ -151,8 +151,7 @@ class SiteHealthInfoTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_filter_is_added_in_the_admin() {
-		$booted = new ReflectionProperty( Plugin::class, 'booted' );
-		$booted->setAccessible( true );
+		$booted = perfpdf_accessible( new ReflectionProperty( Plugin::class, 'booted' ) );
 		set_current_screen( 'dashboard' );
 		$booted->setValue( null, false );
 		try {

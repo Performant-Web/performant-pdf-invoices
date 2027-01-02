@@ -46,8 +46,7 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		global $wpdb;
 		$this->assertFalse( is_admin() );
 		$this->assertFalse( wp_doing_cron() );
-		$booted = new \ReflectionProperty( Plugin::class, 'booted' );
-		$booted->setAccessible( true );
+		$booted = perfpdf_accessible( new \ReflectionProperty( Plugin::class, 'booted' ) );
 		$booted->setValue( null, false );
 
 		$before = $wpdb->num_queries;

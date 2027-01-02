@@ -56,8 +56,7 @@ class RetentionTest extends WP_UnitTestCase {
 		$this->remove_dir( Storage::base_dir() );
 		// The once-per-request guard is static; each test is its own "request", so an order ID the database
 		// reuses after a rollback is handled again.
-		$handled = new ReflectionProperty( Retention::class, 'handled' );
-		$handled->setAccessible( true );
+		$handled = perfpdf_accessible( new ReflectionProperty( Retention::class, 'handled' ) );
 		$handled->setValue( null, array() );
 		Retention::register();
 		$this->capture_log();
