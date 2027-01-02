@@ -21,6 +21,7 @@ Performant PDF Invoices gives your WooCommerce orders a proper PDF invoice: numb
 * **Your shop's details:** name, address, tax ID, logo, accent colour and footer text, set once under WooCommerce → PDF Invoices.
 * **Prices as your customers saw them:** amounts printed with the order's currency symbol and number format, as they were when the invoice was issued.
 * **Downloads:** shop staff download the invoice from a "PDF documents" box on the order screen. Customers get an "Invoice" button in My Account → Orders and a link on the order's page. Each link is signed for the person it was made for.
+* **E-invoices:** invoices issued after you update are also Factur-X / ZUGFeRD files (PDF/A-3b with the invoice data inside, MINIMUM profile), and shop staff and the customer can download the invoice as a UBL 2.1 XML file, which can also be attached to the invoice email (a setting, off by default). Both are free and are made from the invoice as it was issued.
 * **Bulk printing:** select up to 50 orders in WooCommerce → Orders and choose "PDF invoices" or "PDF packing slips": one PDF opens with each order's document on its own page, ready to print or save. Orders without an invoice are skipped and named; packing slips are created for orders that have none.
 * **Storage:** keep each issued PDF as a file in a protected uploads folder (the default), or keep no files and print the PDF from the saved copy each time it is downloaded. In both cases the invoice reads the same every time.
 * **Refunds:** when an invoiced order is refunded, the invoice is marked "Refunded" or "Partly refunded". The invoice itself, its number and its PDF stay exactly as issued.
@@ -80,6 +81,14 @@ The invoice stays as issued. The Status tab and the order's "PDF documents" box 
 = Can an invoice number be skipped or used twice? =
 
 No. Numbers are taken in sequence in a single step, so two orders invoiced at the same moment get different numbers. If issuing fails, no number is taken.
+
+= Are the invoices Factur-X or ZUGFeRD e-invoices? =
+
+Invoices issued after you update carry the Factur-X / ZUGFeRD data inside the PDF: a PDF/A-3b file with the invoice data in factur-x.xml, at the MINIMUM profile. Invoices issued before the update stay as they were, plain PDFs, because issued invoices never change. Packing slips, bulk PDFs and the Status tab's test PDF are plain PDFs.
+
+MINIMUM holds the invoice's number, totals and parties, not its line items. The UBL 2.1 XML is a separate file: download it from the order's "PDF documents" box, or turn on the e-invoice email setting to attach it to the invoice email.
+
+The plugin does not claim that an invoice meets any country's e-invoicing rules. Check with your accountant what your country and your buyers require.
 
 = Does the plugin slow down my shop or checkout? =
 
