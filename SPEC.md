@@ -41,13 +41,14 @@ Against **PDF Invoices & Packing Slips for WooCommerce**, free:
 | Letter or A4, the store's choice | built: the Paper size setting (automatic, A4, Letter); automatic follows the store's country | F3, §7 `Storage::paper()` |
 | Logo, shop data, footer | built | F3 |
 | Customers download invoices from My Account | built | F1 |
-| E-invoices: UBL 2.1, CII, Factur-X, ZUGFeRD, as an XML invoice or attachment | later: UBL 2.1 and Factur-X/ZUGFeRD, free (Mike, 12-16) | F8 |
+| E-invoices: UBL 2.1, CII, Factur-X, ZUGFeRD, as an XML invoice or attachment | UBL 2.1 **v0.2** (F10); Factur-X/ZUGFeRD **v0.3** (F12); both free (Mike, 12-16; Mike, 2027-01-01 22:10 Toronto, on #255: "Spike first, stay free"). Standalone CII XML stays out | F8, F12 |
 | E-invoice in the Peppol BIS 3.0 profile | **Pro**, with the B2B fields, after the first release (Mike, 2027-01-01, #256): it needs the buyer's Peppol ID, a new customer field, so it is not free. Sending over the Peppol network is never in free (they charge for it too) | Pro (§6) |
 | Arabic and right-to-left, Chinese, Japanese and Korean (separate free add-ons) | built in: ahead | F6 |
 | Tax summary table (a separate free add-on) | later | from requests |
 | Tax summary table on the invoice, from the issue-time record | **v0.2** | F9, §12 |
 | E-invoice as UBL 2.1 XML, built from the issue-time record | **v0.2** | F10, §12 |
 | E-invoice XML attached to the invoice email, a setting, off by default | **v0.2** | F11, §12 |
+| Factur-X/ZUGFeRD: the invoice PDF as PDF/A-3b with the CII XML embedded | **v0.3**, free | F12, §13 |
 
 ## 5. Must never
 1. Change an issued invoice. Issued PDFs are immutable; corrections are credit notes (Pro) or a new document, never an edit.
@@ -74,6 +75,9 @@ Against **PDF Invoices & Packing Slips for WooCommerce**, free:
 - **F9 Tax summary:** a table of tax per rate on the invoice, stored in the issue-time record (**v0.2**).
 - **F10 UBL 2.1 e-invoice:** the first part of F8, the issued invoice as a UBL 2.1 XML file (**v0.2**).
 - **F11 E-invoice by email:** the XML attached to the invoice email, off by default (**v0.2**).
+
+**Free, v0.3** (Mike, 2027-01-01, on #255), written in §13:
+- **F12 Factur-X/ZUGFeRD:** the second part of F8 (**v0.3**).
 
 **Pro (later, candidates):** gated on obvious business value for large stores with real sales, things a small store wouldn't miss (design-guidance #3): credit notes on refunds (linked to the original invoice), customer statements, B2B fields (PO number via the checkout fields API, payment terms, due date, the buyer's Peppol ID for the Peppol BIS 3.0 e-invoice profile, Mike 2027-01-01, #256), bulk and scheduled exports, accounting handoffs, multi-store, custom branding and templates, proforma invoices, cloud storage, per-country numbering rules. Monetisation ideas beyond the usual gate belong in the Pro repo's plan.
 
@@ -196,3 +200,11 @@ Visual regression gains one fixture with a two-rate tax summary; the pain suite 
 - Answered: the snapshot carries `order.currency`; invoices also get `lines.*.net`, `lines.*.tax`, `lines.*.tax_rates`, `amounts` (subtotal, discount, shipping, fees, tax, total) and `tax_summary` (`[]` when untaxed; absent on invoices issued before v0.2) as additive keys.
 - Answered (#216): the file declares no `cbc:CustomizationID` or `cbc:ProfileID` (optional in UBL 2.1's `Invoice`, which defines no value for them), and no `TaxCategory/cbc:ID`. EN 16931 and Peppol BIS 3.0 customisations belong to the Peppol profile, which is Pro (#212, #256).
 - Answered (#260): the bundled Dompdf 3.1.6, unchanged, writes a PDF/A-3b with `factur-x.xml` attached (checks 1–6, `FacturXContainerTest`); not validated with veraPDF.
+
+## 13. v0.3: Factur-X/ZUGFeRD (Mike, 2027-01-01 22:10 Toronto, on #255)
+
+Decided: free, spike first, no standalone CII XML (it stays out), no Peppol BIS (Pro, #256). The spike (#260) answered that the bundled Dompdf 3.1.6, unchanged, writes a PDF/A-3b with `factur-x.xml` attached (`FacturXContainerTest`), so v0.3 needs no new library. If building F12 finds that it does, stop with `needs-human` before any code (dependencies wait for Mike). Not validated with veraPDF yet.
+
+### F12 Factur-X/ZUGFeRD (the second part of F8)
+- **What:** an invoice issued after the update is also available as a Factur-X PDF: PDF/A-3b with the CII XML (`factur-x.xml`) embedded, built from the issue-time record alone, as F10 is. A kept PDF from before stays unchanged (Must never 1): only invoices issued after the update are Factur-X. No claim of legal compliance for a country (§10). Nothing is sent anywhere.
+- **Where and the rest** (components, download route, states, budget, given/when/then): to be written in the first F12 issue, in the same PR as its code, following F10's shape. Open there: which Factur-X profile (MINIMUM, BASIC WL or BASIC) the snapshot can fill.
